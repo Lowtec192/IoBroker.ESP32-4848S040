@@ -1,0 +1,69 @@
+{
+  "name": "iobroker.esp32-4848s040",
+  "version": "0.1.0",
+  "description": "Bindet GUITION-ESP32-4848S040-Wandpanels mit der Wandpanel-Firmware an ioBroker an",
+  "author": {
+    "name": "Lowtec",
+    "email": "github@lowtec-tutorials.de"
+  },
+  "contributors": [
+    {
+      "name": "Claude (Anthropic)"
+    }
+  ],
+  "homepage": "https://github.com/Lowtec192/IoBroker.ESP32-4848S040",
+  "license": "GPL-3.0-only",
+  "keywords": [
+    "wandpanel",
+    "esp32-4848s040",
+    "guition",
+    "touch panel",
+    "lvgl",
+    "esp32"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lowtec192/IoBroker.ESP32-4848S040.git"
+  },
+  "engines": {
+    "node": ">= 20"
+  },
+  "dependencies": {
+    "@iobroker/adapter-core": "^3.4.3",
+    "multicast-dns": "^7.2.5",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@iobroker/adapter-dev": "^1.5.0",
+    "@iobroker/eslint-config": "^2.3.4",
+    "@iobroker/testing": "^6.3.3",
+    "@tsconfig/node20": "^20.1.11",
+    "@types/iobroker": "npm:@iobroker/types@^7.2.5",
+    "@types/node": "^20.19.43",
+    "typescript": "~5.9.3",
+    "@types/ws": "^8.18.1"
+  },
+  "main": "main.js",
+  "files": [
+    "admin{,/!(src)/**}/!(tsconfig|tsconfig.*|.eslintrc).{json,json5}",
+    "admin{,/!(src)/**}/*.{html,css,png,svg,jpg,js}",
+    "lib/!(*.test).{js,d.ts}",
+    "www/",
+    "io-package.json",
+    "LICENSE",
+    "main.js"
+  ],
+  "scripts": {
+    "test:js": "mocha --config test/mocharc.custom.json \"{!(node_modules|test)/**/*.test.js,*.test.js,test/**/test!(PackageFiles|Startup).js}\"",
+    "test:package": "mocha test/package --exit",
+    "test:integration": "mocha test/integration --exit",
+    "test": "npm run test:js && npm run test:package",
+    "check": "tsc --noEmit -p tsconfig.check.json",
+    "lint": "eslint -c eslint.config.mjs .",
+    "translate": "translate-adapter"
+  },
+  "bugs": {
+    "url": "https://github.com/Lowtec192/IoBroker.ESP32-4848S040/issues"
+  },
+  "readmeFilename": "README.md"
+}

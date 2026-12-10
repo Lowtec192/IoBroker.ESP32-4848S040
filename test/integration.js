@@ -1,0 +1,154 @@
+'use strict';
+
+const path = require('path');
+const { expect } = require('chai');
+const { tests } = require('@iobroker/testing');
+const { createMockPanel } = require('./lib/mockPanel');
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/**
+ * Wartet, bis cond() wahr ist (oder bricht nach ms ab)
+ *
+ * @param {() => Promise<boolean>} cond Bedingung
+ * @param {number} ms Zeitlimit
+ */
+async function until(cond, ms = 8000) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+        if (await cond()) {
+            return;
+        }
+        await wait(100);
+    }
+    throw new Error(`Zeitlimit: ${cond.toString().slice(0, 200)}`);
+}
+
+tests.integration(path.join(__dirname, '..'), {
+    defineAdditionalTests({ suite }) {
+        suite('gegen ein nachgebildetes Panel', getHarness => {
+            let harness, mock;
+            const NS = 'esp32-4848s040.0';
+            const get = async id => {
+                const s = await harness.states.getStateAsync(`${NS}.${id}`);
+                return s && s.val;
+            };
+            const getS = id => harness.states.getStateAsync(id);
+            const set = (id, val) => harness.states.setStateAsync(`${NS}.${id}`, { val, ack: false });
+
+            before(async function () {
+                this.timeout(60000);
+                mock = await createMockPanel({ apiKey: 'geheim' }).listen();
+                harness = getHarness();
+                for (const [id, type, extra] of [
+                    ['0_userdata.0.licht', 'boolean', {}],
+                    ['0_userdata.0.temp', 'number', { min: 4, max: 30 }],
+                    ['0_userdata.0.text', 'string', {}],
+                ]) {
+                    await harness.objects.setObjectAsync(id, {
+                        type: 'state',
+                        common: { name: id, type, role: 'state', read: true, write: true, ...extra },
+                        native: {},
+                    });
+                }
+                await harness.states.setStateAsync('0_userdata.0.licht', { val: true, ack: true });
+                await harness.states.setStateAsync('0_userdata.0.temp', { val: 21.5, ack: true });
+                await harness.changeAdapterConfig('esp32-4848s040', {
+                    native: {
+                        panels: [
+                            { enabled: true, name: 'Flur', host: `127.0.0.1:${mock.httpPort}`, apiKey: '', wsPort: mock.wsPort },
+                            { enabled: false, name: 'aus', host: '127.0.0.1:1', apiKey: '' },
+                        ],
+                        apiKey: 'geheim',
+                        interval: 10,
+                        timeout: 2,
+                        onlyAck: false,
+                        toastSeconds: 5,
+                    },
+                });
+                await harness.startAdapterAndWait(true);
+            });
+            after(() => mock && mock.close());
+
+            it('verbindet, legt Objekte an und schickt die Anfangswerte', async function () {
+                this.timeout(20000);
+                await until(async () => (await get('a1b2c3.info.connected')) === true);
+                await until(async () => (await get('info.connection')) === true, 3000);
+                expect(await get('a1b2c3.info.version')).to.equal('0.6.1');
+                expect(await get('a1b2c3.info.datapoints')).to.equal(2);
+                await until(async () => mock.values['0_userdata.0.temp'] === '21.5');
+                expect(mock.values['0_userdata.0.licht']).to.equal('true');
+                const dev = await harness.objects.getObjectAsync(`${NS}.a1b2c3`);
+                expect(dev.common.name).to.equal('Flur');
+                const pg = await harness.objects.getObjectAsync(`${NS}.a1b2c3.control.page`);
+                expect(pg.common.states['1']).to.equal('Heizung');
+                await until(async () => (await get('a1b2c3.relays.1')) === false);
+                await until(async () => (await get('a1b2c3.info.temperature')) === 45.2);
+                expect(await get('a1b2c3.info.updateAvailable')).to.equal(true);
+            });
+
+            it('Wertänderung geht sofort ans Panel', async function () {
+                this.timeout(10000);
+                await harness.states.setStateAsync('0_userdata.0.temp', { val: 22, ack: true });
+                await until(async () => mock.values['0_userdata.0.temp'] === '22');
+            });
+
+            it('Bedienung am Panel setzt den Datenpunkt mit passendem Typ', async function () {
+                this.timeout(10000);
+                mock.press('0_userdata.0.licht', 'false');
+                await until(async () => {
+                    const s = await getS('0_userdata.0.licht');
+                    return s && s.val === false && s.ack === false;
+                });
+                mock.press('0_userdata.0.temp', '35,5');
+                await until(async () => {
+                    const s = await getS('0_userdata.0.temp');
+                    return s && s.val === 30;
+                });
+            });
+
+            it('Steuerung: Seite, Bildschirm, Helligkeit, Relais', async function () {
+                this.timeout(15000);
+                await set('a1b2c3.control.page', 2);
+                await until(async () => (await get('a1b2c3.control.pageName')) === 'Saugroboter');
+                await set('a1b2c3.control.screen', false);
+                await until(async () => (await get('a1b2c3.control.sleep')) === 2);
+                await set('a1b2c3.control.brightness', 40);
+                await until(async () => mock.brightness === 40);
+                await set('a1b2c3.relays.2', true);
+                await until(async () => mock.relays[1] === true);
+                await until(async () => (await getS(`${NS}.a1b2c3.relays.2`)).ack === true);
+            });
+
+            it('Layoutänderung: neue ID wird abonniert', async function () {
+                this.timeout(10000);
+                mock.changeLayout(['0_userdata.0.text']);
+                await until(async () => (await get('a1b2c3.info.datapoints')) === 1);
+                await harness.states.setStateAsync('0_userdata.0.text', { val: 'Hallo', ack: true });
+                await until(async () => mock.values['0_userdata.0.text'] === 'Hallo');
+                // abbestellt: keine Werte mehr
+                mock.values['0_userdata.0.temp'] = 'alt';
+                await harness.states.setStateAsync('0_userdata.0.temp', { val: 23, ack: true });
+                await wait(500);
+                expect(mock.values['0_userdata.0.temp']).to.equal('alt');
+            });
+
+            it('Verbindungstest aus der Admin-Oberfläche', async function () {
+                this.timeout(15000);
+                const ask = (cmd, msg) => new Promise(r => harness.sendTo(NS, cmd, msg, r));
+                const ok = await ask('test', { host: `127.0.0.1:${mock.httpPort}`, apiKey: 'geheim' });
+                expect(ok.result).to.match(/Verbindung OK: Wandpanel Flur/);
+                const bad = await ask('test', { host: `127.0.0.1:${mock.httpPort}`, apiKey: 'falsch' });
+                expect(bad.error).to.match(/API-Schlüssel/);
+            });
+
+            it('Panel weg -> getrennt, danach wieder verbunden', async function () {
+                this.timeout(30000);
+                mock.dropClients();
+                await until(async () => (await get('a1b2c3.info.connected')) === false, 5000);
+                await until(async () => (await get('a1b2c3.info.connected')) === true, 15000);
+                await until(async () => (await get('info.connection')) === true, 3000);
+            });
+        });
+    },
+});

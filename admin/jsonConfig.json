@@ -1,0 +1,209 @@
+{
+    "i18n": true,
+    "type": "tabs",
+    "items": {
+        "tabPanels": {
+            "type": "panel",
+            "label": "Panels",
+            "items": {
+                "info1": {
+                    "type": "staticText",
+                    "text": "One row per panel. Address: IP address (most reliable) or host name such as wandpanel-a1b2c3.local. The objects of a panel are created under its serial number as soon as it is connected.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "panels": {
+                    "type": "table",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12,
+                    "noDelete": false,
+                    "showSecondAddAt": 5,
+                    "items": [
+                        {
+                            "type": "checkbox",
+                            "attr": "enabled",
+                            "title": "Active",
+                            "width": "8%",
+                            "default": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "name",
+                            "title": "Name (optional)",
+                            "width": "25%",
+                            "filter": true,
+                            "sort": true,
+                            "default": ""
+                        },
+                        {
+                            "type": "text",
+                            "attr": "host",
+                            "title": "IP address or host name",
+                            "width": "32%",
+                            "filter": true,
+                            "sort": true,
+                            "default": "",
+                            "validator": "!!data.host",
+                            "validatorNoSaveOnError": true
+                        },
+                        {
+                            "type": "password",
+                            "attr": "apiKey",
+                            "title": "API key (only if different)",
+                            "width": "35%",
+                            "default": "",
+                            "visible": true
+                        }
+                    ]
+                },
+                "discoverBtn": {
+                    "type": "sendTo",
+                    "command": "discoverAdd",
+                    "label": "Search network and add new panels",
+                    "useNative": true,
+                    "jsonData": "{\"panels\": ${JSON.stringify(data.panels || [])}}",
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "timeout": 15000,
+                    "icon": "search",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "discoverHint": {
+                    "type": "staticText",
+                    "text": "Needs a running instance. Uses mDNS; in Docker without host network enter the IP address instead.",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 8,
+                    "xl": 8
+                },
+                "testHost": {
+                    "type": "text",
+                    "label": "Test address",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "testBtn": {
+                    "type": "sendTo",
+                    "command": "test",
+                    "label": "Test connection",
+                    "jsonData": "{\"host\":\"${data.testHost}\",\"apiKey\":\"${data.apiKey}\"}",
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "timeout": 15000,
+                    "disabled": "!data.testHost",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                }
+            }
+        },
+        "tabOptions": {
+            "type": "panel",
+            "label": "Options",
+            "items": {
+                "hdrAuth": {
+                    "type": "header",
+                    "text": "Access",
+                    "size": 3
+                },
+                "authInfo": {
+                    "type": "staticText",
+                    "text": "Only needed if an API key is set on the panels (web interface, Settings, Access). Applies to all panels; a key in the panel table takes precedence.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "apiKey": {
+                    "type": "password",
+                    "label": "API key",
+                    "visible": true,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "hdrTiming": {
+                    "type": "header",
+                    "text": "Behaviour",
+                    "size": 3,
+                    "newLine": true
+                },
+                "interval": {
+                    "type": "number",
+                    "label": "Status interval",
+                    "help": "System values (WLAN, temperature, memory, SD card) are read this often. Values for the tiles are sent immediately.",
+                    "min": 10,
+                    "max": 3600,
+                    "unit": "s",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 4,
+                    "md": 3,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "timeout": {
+                    "type": "number",
+                    "label": "Timeout",
+                    "min": 1,
+                    "max": 30,
+                    "unit": "s",
+                    "xs": 12,
+                    "sm": 4,
+                    "md": 3,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "toastSeconds": {
+                    "type": "number",
+                    "label": "Message duration",
+                    "help": "for control.toast",
+                    "min": 1,
+                    "max": 60,
+                    "unit": "s",
+                    "xs": 12,
+                    "sm": 4,
+                    "md": 3,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "onlyAck": {
+                    "type": "checkbox",
+                    "label": "Send only confirmed values (ack=true) to the panels",
+                    "help": "Otherwise commands are shown on the panel immediately, before the device confirms them.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        }
+    }
+}

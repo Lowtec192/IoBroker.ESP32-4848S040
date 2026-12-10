@@ -1,0 +1,126 @@
+{
+    "common": {
+        "name": "esp32-4848s040",
+        "version": "0.1.0",
+        "news": {
+            "0.1.0": {
+                "en": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
+                "de": "Erste Version: mehrere Panels je Instanz, Werte und Bedienung per WebSocket, Steuerung des Panels, Suche per mDNS (Panel-Firmware 0.6.1)",
+                "ru": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
+                "pt": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
+                "nl": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
+                "fr": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
+                "it": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
+                "es": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
+                "pl": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
+                "uk": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
+                "zh-cn": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)"
+            }
+        },
+        "titleLang": {
+            "en": "Wall panel ESP32-4848S040",
+            "de": "Wandpanel ESP32-4848S040",
+            "ru": "Wall panel ESP32-4848S040",
+            "pt": "Wall panel ESP32-4848S040",
+            "nl": "Wall panel ESP32-4848S040",
+            "fr": "Wall panel ESP32-4848S040",
+            "it": "Wall panel ESP32-4848S040",
+            "es": "Wall panel ESP32-4848S040",
+            "pl": "Wall panel ESP32-4848S040",
+            "uk": "Wall panel ESP32-4848S040",
+            "zh-cn": "Wall panel ESP32-4848S040"
+        },
+        "desc": {
+            "en": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
+            "de": "Bindet GUITION-ESP32-4848S040-Wandpanels mit der Wandpanel-Firmware an: Kacheln zeigen und schalten ioBroker-Datenpunkte",
+            "ru": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
+            "pt": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
+            "nl": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
+            "fr": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
+            "it": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
+            "es": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
+            "pl": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
+            "uk": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
+            "zh-cn": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states"
+        },
+        "authors": [
+            "Lowtec <github@lowtec-tutorials.de>"
+        ],
+        "keywords": [
+            "wandpanel",
+            "esp32-4848s040",
+            "guition",
+            "touch panel",
+            "lvgl",
+            "esp32"
+        ],
+        "licenseInformation": {
+            "type": "free",
+            "license": "GPL-3.0-only"
+        },
+        "platform": "Javascript/Node.js",
+        "icon": "esp32-4848s040.png",
+        "enabled": true,
+        "extIcon": "https://raw.githubusercontent.com/Lowtec192/IoBroker.ESP32-4848S040/main/admin/esp32-4848s040.png",
+        "readme": "https://github.com/Lowtec192/IoBroker.ESP32-4848S040/blob/main/README.md",
+        "loglevel": "info",
+        "tier": 3,
+        "mode": "daemon",
+        "type": "hardware",
+        "compact": true,
+        "connectionType": "local",
+        "dataSource": "push",
+        "adminUI": {
+            "config": "json"
+        },
+        "dependencies": [
+            {
+                "js-controller": ">=6.0.11"
+            }
+        ],
+        "globalDependencies": [
+            {
+                "admin": ">=7.0.23"
+            }
+        ],
+        "messagebox": true
+    },
+    "native": {
+        "panels": [],
+        "apiKey": "",
+        "interval": 60,
+        "timeout": 5,
+        "onlyAck": false,
+        "toastSeconds": 5
+    },
+    "objects": [],
+    "instanceObjects": [
+        {
+            "_id": "info",
+            "type": "channel",
+            "common": {
+                "name": "Information"
+            },
+            "native": {}
+        },
+        {
+            "_id": "info.connection",
+            "type": "state",
+            "common": {
+                "role": "indicator.connected",
+                "name": "All panels connected",
+                "type": "boolean",
+                "read": true,
+                "write": false,
+                "def": false
+            },
+            "native": {}
+        }
+    ],
+    "encryptedNative": [
+        "apiKey"
+    ],
+    "protectedNative": [
+        "apiKey"
+    ]
+}

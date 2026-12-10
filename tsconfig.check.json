@@ -1,0 +1,16 @@
+// Specialized tsconfig for type-checking js files
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {},
+    "include": [
+        "**/*.js",
+        "**/*.d.ts"
+    ],
+    "exclude": [
+        "**/build",
+        "**/*.test.js",
+        "test/**",
+        "node_modules/",
+        "widgets/"
+    ]
+}
