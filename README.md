@@ -15,13 +15,13 @@ Voraussetzung: **Panel-Firmware 0.6.1 oder neuer** (ältere ab 0.4 gehen, melden
 
 Der Adapter steht (noch) nicht im offiziellen Repository.
 
-Im Admin: **Adapter** → Expertenmodus einschalten → **Installieren aus eigener URL** → Reiter für eine eigene URL → `https://github.com/Lowtec192/IoBroker.ESP32-4848S040` eintragen → Installieren. Danach unter **Instanzen** eine Instanz anlegen, falls das nicht automatisch passiert. Ein Update geht genauso.
+Im Admin: **Adapter** → Expertenmodus einschalten → **Installieren aus eigener URL** → Reiter für eine eigene URL → `https://github.com/Lowtec192/ioBroker.esp32-4848s040` eintragen → Installieren. Die Adresse genau so klein schreiben: ioBroker leitet den Adapternamen aus dem Repo-Namen ab und findet den installierten Ordner sonst nicht („Cannot install … : 0“). Danach unter **Instanzen** eine Instanz anlegen, falls das nicht automatisch passiert. Ein Update geht genauso.
 
 Oder auf der Konsole:
 
 ```bash
 cd /opt/iobroker
-iob url https://github.com/Lowtec192/IoBroker.ESP32-4848S040
+iob url https://github.com/Lowtec192/ioBroker.esp32-4848s040
 iob add esp32-4848s040
 ```
 
