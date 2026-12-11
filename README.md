@@ -8,8 +8,10 @@ Adapter für das **Wandpanel** (GUITION ESP32-4848S040) mit der Firmware aus [Lo
 - **Bedienung:** Tippen, Regler, Thermostat usw. am Panel setzen den Datenpunkt als Befehl (`ack=false`). Der Text vom Panel wird passend zu `common.type` umgewandelt (Zahl mit Komma, Wahrheitswert, Grenzen `min`/`max`).
 - **Steuerung des Panels:** Seite, Bildschirm an/aus, Helligkeit, Meldung einblenden, Relais, Neustart, Firmware-Update.
 - **Mehrere Panels je Instanz**, Suche im Netz per mDNS.
+- **Datenpunkt-Auswahl im Designer** (ab Panel-Firmware 0.7.0): Der Knopf „Auswählen“ neben jedem ID-Feld durchsucht den Objektbaum über den Adapter – nach ID, Name, Kanal und Raum, auf Wunsch nur passende Typen. Einheit und Grenzen werden mit übernommen.
+- **Patsch-Geste** (ab 0.7.0): Drückt jemand mit der flachen Hand auf das Panel, wird `control.palm` für eine Sekunde `true`.
 
-Voraussetzung: **Panel-Firmware 0.6.1 oder neuer** (ältere ab 0.4 gehen, melden Zustand und Seitennamen aber nur eingeschränkt), js-controller ≥ 6.0.11, Admin ≥ 7.0.23, Node.js ≥ 20.
+Voraussetzung: **Panel-Firmware 0.6.1 oder neuer**, für Datenpunkt-Auswahl und Patsch-Geste 0.7.0 (ältere ab 0.4 gehen, melden Zustand und Seitennamen aber nur eingeschränkt), js-controller ≥ 6.0.11, Admin ≥ 7.0.23, Node.js ≥ 20.
 
 ## Installation
 
@@ -67,6 +69,8 @@ Je Panel unter `esp32-4848s040.<instanz>.<seriennummer>` (letzte 3 Byte der MAC,
 | `control.brightness` | number (rw) | Helligkeit (Einstellung), 5–100 % |
 | `control.backlight` | number | aktuelle Beleuchtung in % |
 | `control.wake` | button | Bildschirm aufwecken |
+| `control.palm` | boolean | 1 s lang `true`, wenn jemand mit der flachen Hand auf das Panel drückt |
+| `info.lastPalm` | number | Zeitpunkt der letzten Patsch-Geste |
 | `control.toast` | string (rw) | Text kurz auf dem Panel einblenden |
 | `control.restart` | button | Panel neu starten |
 | `control.updateCheck`, `control.updateInstall` | button | Firmware aus GitHub prüfen bzw. installieren |
@@ -92,6 +96,12 @@ schedule('0 23 * * *', () => setState('esp32-4848s040.0.a1b2c3.control.screen', 
 Der Adapter hält je Panel eine WebSocket-Verbindung auf Port 81 offen und verbindet sich nach Abbrüchen selbst neu (5 s, dann langsam bis 60 s). Das Protokoll ist in der [README der Firmware](https://github.com/Lowtec192/ESP32-4848S040#websocket-port-81-f%C3%BCr-den-iobroker-adapter) beschrieben. REST (Port 80) nutzt er nur für Systemwerte, Helligkeit, Relais, Neustart und Update.
 
 ## Changelog
+
+### 0.2.0 (2026-12-11)
+
+- Datenpunkt-Auswahl im Designer des Panels: Suche im Objektbaum mit Räumen, Kanälen und Typen
+- Patsch-Geste als `control.palm` und `info.lastPalm`
+- benötigt für beides Panel-Firmware 0.7.0
 
 ### 0.1.0 (2026-12-10)
 

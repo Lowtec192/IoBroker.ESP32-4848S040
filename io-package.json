@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.1.0",
+        "version": "0.2.0",
         "news": {
+            "0.2.0": {
+                "en": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
+                "de": "Datenpunkt-Auswahl im Designer des Panels (Suche über Panel und Adapter, Räume, Typen), Patsch-Geste als control.palm (Panel-Firmware 0.7.0)",
+                "ru": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
+                "pt": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
+                "nl": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
+                "fr": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
+                "it": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
+                "es": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
+                "pl": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
+                "uk": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
+                "zh-cn": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)"
+            },
             "0.1.0": {
                 "en": "First release: several panels per instance, values and operation via WebSocket, panel control, search via mDNS (panel firmware 0.6.1)",
                 "de": "Erste Version: mehrere Panels je Instanz, Werte und Bedienung per WebSocket, Steuerung des Panels, Suche per mDNS (Panel-Firmware 0.6.1)",

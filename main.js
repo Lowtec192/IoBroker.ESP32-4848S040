@@ -62,6 +62,8 @@ const PANEL_OBJECTS = {
     }),
     'control.backlight': st('number', 'value', 'Aktuelle Beleuchtung', { unit: '%' }),
     'control.wake': button('Bildschirm aufwecken'),
+    'control.palm': st('boolean', 'indicator', 'Patsch-Geste (flache Hand), 1 s lang true', { def: false }),
+    'info.lastPalm': st('number', 'date', 'Zuletzt gepatscht'),
     'control.toast': st('string', 'text', 'Meldung auf dem Panel anzeigen', { write: true, def: '' }),
     'control.restart': button('Panel neu starten'),
     'control.updateCheck': button('Auf neue Firmware prüfen'),
@@ -72,13 +74,15 @@ class Esp324848s040 extends utils.Adapter {
     /** @param {Partial<utils.AdapterOptions>} [options] Optionen */
     constructor(options = {}) {
         super({ ...options, name: 'esp32-4848s040' });
-        /** @type {Array<{row: any, panel: Panel, serial: string, objectsDone: boolean, ids: Set<string>, titles: string[], relays: number, pollTimer: NodeJS.Timeout|null, lastErr: string}>} */
+        /** @type {Array<{row: any, panel: Panel, serial: string, objectsDone: boolean, ids: Set<string>, titles: string[], relays: number, pollTimer: NodeJS.Timeout|null, palmTimer?: NodeJS.Timeout|null, lastErr: string}>} */
         this.ctx = [];
         /** @type {Map<string, Set<any>>} ioBroker-ID -> Panels, die sie brauchen */
         this.subs = new Map();
         /** @type {Map<string, {common: any, t: number}>} */
         this.objCache = new Map();
         this.resolver = makeResolver();
+        /** @type {{t: number, list: any[], rooms: string[], adapters: string[]}|null} */
+        this.idx = null;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -171,6 +175,10 @@ class Esp324848s040 extends utils.Adapter {
             this.panelSet(c, id, val).catch(e => this.log.warn(`${label()}: ${id} – ${e.message}`)),
         );
         p.on('page', page => this.setPage(c, page).catch(() => undefined));
+        p.on('palm', () => this.palm(c).catch(e => this.log.debug(`Patschen: ${e.message}`)));
+        p.on('objq', m =>
+            this.objQuery(c, m).catch(e => p.send({ t: 'objr', to: m.to, req: m.req, error: e.message })),
+        );
         p.on('status', s => this.applyStatus(c, s).catch(e => this.log.debug(`Zustand: ${e.message}`)));
         p.on('disconnected', async () => {
             this.log.info(`${label()} getrennt – verbinde neu`);
@@ -245,6 +253,146 @@ class Esp324848s040 extends utils.Adapter {
         }
         await this.setStateChangedAsync(`${c.serial}.control.page`, page, true);
         await this.setStateChangedAsync(`${c.serial}.control.pageName`, c.titles[page] || '', true);
+    }
+
+    /**
+     * Flache Hand auf dem Panel: control.palm für 1 s true
+     *
+     * @param {any} c Kontext
+     */
+    async palm(c) {
+        if (!c.serial) {
+            return;
+        }
+        this.log.debug(`${c.row.name || c.row.host}: Patsch-Geste`);
+        await this.setStateAsync(`${c.serial}.info.lastPalm`, Date.now(), true);
+        await this.setStateAsync(`${c.serial}.control.palm`, true, true);
+        if (c.palmTimer) {
+            clearTimeout(c.palmTimer);
+        }
+        c.palmTimer = setTimeout(() => {
+            c.palmTimer = null;
+            this.setStateAsync(`${c.serial}.control.palm`, false, true).catch(() => undefined);
+        }, 1000);
+    }
+
+    /**
+     * Index aller Datenpunkte für die Auswahl im Designer (2 min zwischengespeichert)
+     *
+     * @returns {Promise<{list: any[], rooms: string[], adapters: string[]}>} Index
+     */
+    async objIndex() {
+        if (this.idx && Date.now() - this.idx.t < 120000) {
+            return this.idx;
+        }
+        const text = n => (n && typeof n === 'object' ? n.de || n.en || Object.values(n)[0] || '' : n || '');
+        const [states, channels, devices, rooms] = await Promise.all([
+            this.getForeignObjectsAsync('*', 'state'),
+            this.getForeignObjectsAsync('*', 'channel'),
+            this.getForeignObjectsAsync('*', 'device'),
+            this.getForeignObjectsAsync('enum.rooms.*', 'enum'),
+        ]);
+        /** @type {Record<string,string>} */
+        const parents = {};
+        for (const o of [...Object.values(devices || {}), ...Object.values(channels || {})]) {
+            if (o && o._id) {
+                parents[o._id] = String(text(o.common && o.common.name));
+            }
+        }
+        /** @type {Record<string,string>} Mitglied -> Raum */
+        const roomOf = {};
+        const roomNames = [];
+        for (const r of Object.values(rooms || {})) {
+            const name = String(text(r && r.common && r.common.name) || '');
+            if (!name) {
+                continue;
+            }
+            roomNames.push(name);
+            for (const m of (r.common && r.common.members) || []) {
+                roomOf[m] = name;
+            }
+        }
+        const adapters = new Set();
+        const list = [];
+        for (const o of Object.values(states || {})) {
+            if (!o || !o._id || o._id.startsWith('system.')) {
+                continue;
+            }
+            const id = o._id,
+                cm = o.common || {};
+            const parts = id.split('.');
+            adapters.add(parts.slice(0, 2).join('.'));
+            // Kanal/Gerät darüber und Raum: nächster Vorfahre, der einen hat
+            let chan = '',
+                room = roomOf[id] || '';
+            for (let i = parts.length - 1; i > 1 && (!chan || !room); i--) {
+                const pid = parts.slice(0, i).join('.');
+                if (!chan && parents[pid]) {
+                    chan = parents[pid];
+                }
+                if (!room && roomOf[pid]) {
+                    room = roomOf[pid];
+                }
+            }
+            const nm = String(text(cm.name) || parts[parts.length - 1]);
+            list.push({
+                id,
+                name: chan && chan !== nm ? `${chan} · ${nm}` : nm,
+                chan,
+                room,
+                type: cm.type || 'mixed',
+                role: cm.role || '',
+                unit: cm.unit || undefined,
+                min: typeof cm.min === 'number' ? cm.min : undefined,
+                max: typeof cm.max === 'number' ? cm.max : undefined,
+                write: cm.write !== false,
+                hay: `${id} ${nm} ${chan} ${room}`.toLowerCase(),
+            });
+        }
+        list.sort((a, b) => a.id.localeCompare(b.id));
+        this.idx = { t: Date.now(), list, rooms: roomNames.sort(), adapters: [...adapters].sort() };
+        return this.idx;
+    }
+
+    /**
+     * Suche aus dem Designer (über das Panel weitergereicht); Antwort höchstens ~12 kB
+     *
+     * @param {any} c Kontext
+     * @param {any} m objq-Nachricht
+     */
+    async objQuery(c, m) {
+        const idx = await this.objIndex();
+        const words = String(m.q || '')
+            .toLowerCase()
+            .split(/\s+/)
+            .filter(Boolean);
+        const hits = idx.list.filter(
+            d =>
+                words.every(w => d.hay.includes(w)) &&
+                (!m.room || d.room === m.room) &&
+                (!m.adapter || d.id.startsWith(`${m.adapter}.`)) &&
+                (!m.type || d.type === m.type || d.type === 'mixed') &&
+                (!m.write || d.write),
+        );
+        const list = [];
+        let size = 400,
+            more = false;
+        for (const d of hits) {
+            if (list.length >= 60 || size > 11000) {
+                more = true;
+                break;
+            }
+            const { hay, ...item } = d;
+            const s = await this.getForeignStateAsync(d.id).catch(() => null);
+            item.val = s ? s.val : null;
+            if (typeof item.val === 'string' && item.val.length > 60) {
+                item.val = `${item.val.slice(0, 60)}…`;
+            }
+            size += JSON.stringify(item).length + 1;
+            list.push(item);
+        }
+        // "t" und "to" zuerst: das Panel reicht die Antwort anhand dieses Anfangs ungeparst weiter
+        c.panel.send({ t: 'objr', to: m.to, req: m.req, list, rooms: idx.rooms, adapters: idx.adapters, more });
     }
 
     /**
@@ -632,6 +780,9 @@ class Esp324848s040 extends utils.Adapter {
             for (const c of this.ctx) {
                 if (c.pollTimer) {
                     clearTimeout(c.pollTimer);
+                }
+                if (c.palmTimer) {
+                    clearTimeout(c.palmTimer);
                 }
                 c.panel.stop();
             }

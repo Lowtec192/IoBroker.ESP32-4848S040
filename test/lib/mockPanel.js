@@ -20,6 +20,8 @@ function createMockPanel(opts = {}) {
         relays: [false, false, false],
         values: {},
         received: [],
+        waiting: {},
+        reqNo: 0,
         rest: [],
         clients: new Set(),
         httpPort: 0,
@@ -96,6 +98,12 @@ function createMockPanel(opts = {}) {
                 m.clients.add(ws);
                 ws.send(JSON.stringify({ t: 'info', device: 'wandpanel', version: '0.6.1', name: m.name, serial: m.serial, rev: 1, page: m.page, pages: 3, ids: m.ids, titles: m.titles }));
                 ws.send(JSON.stringify(status()));
+            } else if (j.t === 'objr') {
+                const w = m.waiting[j.req];
+                if (w) {
+                    delete m.waiting[j.req];
+                    w({ ...j, raw: String(data) });
+                }
             } else if (j.t === 'vals') {
                 Object.assign(m.values, j.v);
             } else if (j.t === 'val') {
@@ -125,6 +133,15 @@ function createMockPanel(opts = {}) {
         });
     /** Bedienung am Panel */
     m.press = (id, val) => broadcast({ t: 'set', id, val });
+    /** Datenpunkt-Suche wie aus dem Designer (Panel reicht sie mit "to" an den Adapter) */
+    m.objq = (q, extra = {}) =>
+        new Promise((resolve, reject) => {
+            const req = ++m.reqNo;
+            m.waiting[req] = resolve;
+            broadcast({ t: 'objq', req, q, to: 3, ...extra });
+            setTimeout(() => reject(new Error('keine Antwort auf objq')), 5000);
+        });
+    m.palm = () => broadcast({ t: 'palm' });
     m.changeLayout = ids => {
         m.ids = ids;
         broadcast({ t: 'ids', rev: 2, ids, titles: m.titles });

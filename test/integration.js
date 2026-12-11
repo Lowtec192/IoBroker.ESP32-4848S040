@@ -133,6 +133,43 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(mock.values['0_userdata.0.temp']).to.equal('alt');
             });
 
+            it('Datenpunkt-Suche für den Designer', async function () {
+                this.timeout(15000);
+                await harness.objects.setObjectAsync('0_userdata.0.wohnen', { type: 'channel', common: { name: 'Wohnzimmer Heizung' }, native: {} });
+                await harness.objects.setObjectAsync('0_userdata.0.wohnen.soll', {
+                    type: 'state',
+                    common: { name: 'Sollwert', type: 'number', role: 'level.temperature', unit: '°C', min: 7, max: 26, read: true, write: true },
+                    native: {},
+                });
+                await harness.objects.setObjectAsync('0_userdata.0.wohnen.modus', {
+                    type: 'state',
+                    common: { name: 'Modus', type: 'string', role: 'text', read: true, write: true },
+                    native: {},
+                });
+                await harness.objects.setObjectAsync('enum.rooms.wohnzimmer', {
+                    type: 'enum',
+                    common: { name: { de: 'Wohnzimmer', en: 'Living room' }, members: ['0_userdata.0.wohnen'] },
+                    native: {},
+                });
+                await harness.states.setStateAsync('0_userdata.0.wohnen.soll', { val: 20.5, ack: true });
+                const r = await mock.objq('wohnzimmer soll');
+                expect(r.raw.startsWith('{"t":"objr","to":3,')).to.equal(true);
+                const hit = r.list.find(d => d.id === '0_userdata.0.wohnen.soll');
+                expect(hit).to.include({ name: 'Wohnzimmer Heizung · Sollwert', room: 'Wohnzimmer', type: 'number', unit: '°C', min: 7, max: 26, val: 20.5 });
+                expect(r.rooms).to.include('Wohnzimmer');
+                // nur passende: Zahl und beschreibbar
+                const r2 = await mock.objq('wohnzimmer', { type: 'number', write: true });
+                expect(r2.list.map(d => d.id)).to.include('0_userdata.0.wohnen.soll').and.not.include('0_userdata.0.wohnen.modus');
+            });
+
+            it('Patsch-Geste setzt control.palm kurz auf true', async function () {
+                this.timeout(10000);
+                mock.palm();
+                await until(async () => (await get('a1b2c3.control.palm')) === true, 3000);
+                await until(async () => (await get('a1b2c3.control.palm')) === false, 3000);
+                expect(await get('a1b2c3.info.lastPalm')).to.be.a('number');
+            });
+
             it('Verbindungstest aus der Admin-Oberfläche', async function () {
                 this.timeout(15000);
                 const ask = (cmd, msg) => new Promise(r => harness.sendTo(NS, cmd, msg, r));
