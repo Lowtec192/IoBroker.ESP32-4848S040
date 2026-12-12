@@ -15,6 +15,7 @@ const utils = require('@iobroker/adapter-core');
 const { Panel } = require('./lib/panel');
 const { discover, makeResolver } = require('./lib/mdns');
 const { toPanel, fromPanel, safeId } = require('./lib/convert');
+const { MatrixSync, cleanParams } = require('./lib/matrix');
 
 const SLEEP = { 0: 'an', 1: 'gedimmt', 2: 'aus' };
 
@@ -70,6 +71,25 @@ const PANEL_OBJECTS = {
     'control.updateInstall': button('Neue Firmware aus GitHub installieren'),
 };
 
+/** Matrix-Regen (Kanal matrix, für alle Geräte gemeinsam) */
+const MATRIX_OBJECTS = {
+    matrix: { type: 'channel', common: { name: 'Matrix-Regen (alle Geräte)' }, native: {} },
+    'matrix.active': st('boolean', 'switch', 'Regen läuft (true = Start, false = Stopp)', { write: true, def: false }),
+    'matrix.duration': st('number', 'level', 'Dauer für den nächsten Start (0 = bis Stopp)', {
+        write: true,
+        unit: 's',
+        min: 0,
+        max: 86400,
+        def: 60,
+    }),
+    'matrix.speed': st('number', 'level', 'Tempo', { write: true, unit: '%', min: 25, max: 400, def: 100 }),
+    'matrix.density': st('number', 'level', 'Dichte', { write: true, unit: '%', min: 1, max: 100, def: 60 }),
+    'matrix.color': st('string', 'level.color.rgb', 'Grundfarbe', { write: true, def: '#00ff41' }),
+    'matrix.text': st('string', 'text', 'Text im Regen (höchstens 32 Byte)', { write: true, def: '' }),
+    'matrix.source': st('string', 'text', 'Wer den letzten Durchlauf gestartet hat'),
+    'matrix.devices': st('string', 'json', 'Teilnehmer im Netz (aus hello)'),
+};
+
 class Esp324848s040 extends utils.Adapter {
     /** @param {Partial<utils.AdapterOptions>} [options] Optionen */
     constructor(options = {}) {
@@ -83,6 +103,10 @@ class Esp324848s040 extends utils.Adapter {
         this.resolver = makeResolver();
         /** @type {{t: number, list: any[], rooms: string[], adapters: string[]}|null} */
         this.idx = null;
+        /** @type {MatrixSync|null} */
+        this.mx = null;
+        /** @type {{id: string, timer: NodeJS.Timeout|null}} laufender Durchlauf */
+        this.mxRun = { id: '', timer: null };
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -92,6 +116,7 @@ class Esp324848s040 extends utils.Adapter {
     async onReady() {
         await this.setStateAsync('info.connection', false, true);
         const cfg = this.config;
+        await this.matrixSetup().catch(e => this.log.warn(`Matrix-Regen: ${e.message}`));
         /** @type {any[]} */
         const all = Array.isArray(cfg.panels) ? cfg.panels : [];
         const rows = all.filter(r => r && r.enabled !== false && String(r.host || '').trim());
@@ -616,6 +641,14 @@ class Esp324848s040 extends utils.Adapter {
         if (!state) {
             return;
         }
+        if (id.startsWith(`${this.namespace}.matrix.`)) {
+            if (!state.ack) {
+                this.matrixCommand(id.slice(this.namespace.length + 8), state).catch(e =>
+                    this.log.warn(`${id}: ${e.message}`),
+                );
+            }
+            return;
+        }
         if (id.startsWith(`${this.namespace}.`) && !state.ack) {
             this.command(id.slice(this.namespace.length + 1), state).catch(e => this.log.warn(`${id}: ${e.message}`));
         }
@@ -706,6 +739,131 @@ class Esp324848s040 extends utils.Adapter {
         }
     }
 
+    // ---------------- Matrix-Regen ----------------
+
+    async matrixSetup() {
+        for (const [id, obj] of Object.entries(MATRIX_OBJECTS)) {
+            await this.extendObjectAsync(id, /** @type {any} */ (obj));
+        }
+        for (const [id, obj] of Object.entries(MATRIX_OBJECTS)) {
+            const def = /** @type {any} */ (obj).common.def;
+            if (def !== undefined && !(await this.getStateAsync(id))) {
+                await this.setStateAsync(id, def, true);
+            }
+        }
+        await this.setStateAsync('matrix.active', false, true);
+        await this.setStateAsync('matrix.devices', '[]', true);
+        await this.subscribeStatesAsync('matrix.*');
+        const cfg = /** @type {any} */ (this.config);
+        if (cfg.mxEnabled === false) {
+            this.log.info('Matrix-Regen ist in den Einstellungen abgeschaltet');
+            return;
+        }
+        const mx = new MatrixSync({
+            port: Number(cfg.mxPort) || 7701,
+            address: cfg.mxAddress || '',
+            broadcast: !!cfg.mxBroadcast,
+            net: cfg.mxNet || '',
+            src: `iobroker.${this.namespace}`,
+            ver: this.version || '',
+        });
+        mx.on('warn', m => this.log.warn(`Matrix-Regen: ${m}`));
+        mx.on('error', e => this.log.warn(`Matrix-Regen: ${e.message}`));
+        mx.on('start', o => {
+            this.log.info(`Matrix-Regen gestartet von ${o.src || '?'}`);
+            this.matrixRunning(String(o.id), Number(o.dur) || 0, String(o.src || '')).catch(() => {});
+        });
+        mx.on('stop', o => {
+            if (o.id === '*' || o.id === this.mxRun.id) {
+                this.matrixStopped().catch(() => {});
+            }
+        });
+        mx.on('peers', list => {
+            this.setStateAsync('matrix.devices', JSON.stringify(list), true).catch(() => {});
+        });
+        await mx.start();
+        this.mx = mx;
+        this.log.info(
+            `Matrix-Regen bereit: UDP ${mx.port}, ${cfg.mxAddress ? `an ${cfg.mxAddress}` : mx.broadcast ? 'Broadcast' : 'Multicast'}${mx.net ? `, Netz „${mx.net}“` : ''}`,
+        );
+    }
+
+    /**
+     * Durchlauf läuft (selbst gestartet oder von einem Gerät)
+     *
+     * @param {string} id Kennung
+     * @param {number} dur Dauer in s (0 = bis Stopp)
+     * @param {string} src Absender
+     */
+    async matrixRunning(id, dur, src) {
+        if (this.mxRun.timer) {
+            clearTimeout(this.mxRun.timer);
+        }
+        this.mxRun = { id, timer: null };
+        if (dur > 0) {
+            // nach Ablauf (plus Zeit, bis die letzten Tropfen unten sind) gilt der Regen als beendet
+            this.mxRun.timer = setTimeout(
+                () => {
+                    if (this.mxRun.id === id) {
+                        this.matrixStopped().catch(() => {});
+                    }
+                },
+                dur * 1000 + 3000,
+            );
+        }
+        await this.setStateAsync('matrix.source', src, true);
+        await this.setStateAsync('matrix.active', true, true);
+    }
+
+    async matrixStopped() {
+        if (this.mxRun.timer) {
+            clearTimeout(this.mxRun.timer);
+        }
+        this.mxRun = { id: '', timer: null };
+        await this.setStateAsync('matrix.active', false, true);
+    }
+
+    /**
+     * Befehl im Kanal matrix
+     *
+     * @param {string} key z. B. active
+     * @param {ioBroker.State} state Zustand
+     */
+    async matrixCommand(key, state) {
+        if (key === 'active') {
+            if (!this.mx) {
+                throw new Error('Matrix-Regen ist abgeschaltet oder UDP nicht verfügbar');
+            }
+            if (state.val) {
+                const g = async (k, d) => {
+                    const s = await this.getStateAsync(`matrix.${k}`);
+                    return s && s.val !== null && s.val !== undefined ? s.val : d;
+                };
+                const o = this.mx.sendStart(
+                    cleanParams({
+                        dur: await g('duration', 60),
+                        spd: await g('speed', 100),
+                        dens: await g('density', 60),
+                        col: await g('color', '#00ff41'),
+                        txt: await g('text', ''),
+                    }),
+                );
+                this.log.info(`Matrix-Regen gestartet (${o.dur ? `${o.dur} s` : 'bis Stopp'})`);
+                await this.matrixRunning(o.id, o.dur, 'ioBroker');
+            } else {
+                this.mx.sendStop(this.mxRun.id || '*', 1000);
+                await this.matrixStopped();
+            }
+            return;
+        }
+        if (!['duration', 'speed', 'density', 'color', 'text'].includes(key)) {
+            return;
+        }
+        const map = { duration: 'dur', speed: 'spd', density: 'dens', color: 'col', text: 'txt' };
+        const p = cleanParams({ [map[key]]: state.val });
+        await this.setStateAsync(`matrix.${key}`, p[map[key]], true);
+    }
+
     /**
      * Nachrichten aus der Admin-Oberfläche
      *
@@ -777,6 +935,12 @@ class Esp324848s040 extends utils.Adapter {
     /** @param {() => void} callback fertig */
     onUnload(callback) {
         try {
+            if (this.mxRun.timer) {
+                clearTimeout(this.mxRun.timer);
+            }
+            if (this.mx) {
+                this.mx.stop();
+            }
             for (const c of this.ctx) {
                 if (c.pollTimer) {
                     clearTimeout(c.pollTimer);

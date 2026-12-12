@@ -1,6 +1,6 @@
 {
   "name": "iobroker.esp32-4848s040",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Bindet GUITION-ESP32-4848S040-Wandpanels mit der Wandpanel-Firmware an ioBroker an",
   "author": {
     "name": "Lowtec",

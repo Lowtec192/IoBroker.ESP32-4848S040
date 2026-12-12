@@ -10,6 +10,7 @@ Adapter für das **Wandpanel** (GUITION ESP32-4848S040) mit der Firmware aus [Lo
 - **Mehrere Panels je Instanz**, Suche im Netz per mDNS.
 - **Datenpunkt-Auswahl im Designer** (ab Panel-Firmware 0.7.0): Der Knopf „Auswählen“ neben jedem ID-Feld durchsucht den Objektbaum über den Adapter – nach ID, Name, Kanal und Raum, auf Wunsch nur passende Typen. Einheit und Grenzen werden mit übernommen.
 - **Patsch-Geste** (ab 0.7.0): Drückt jemand mit der flachen Hand auf das Panel, wird `control.palm` für eine Sekunde `true`.
+- **Matrix-Regen** (ab Adapter 0.3.0): startet und stoppt den gemeinsamen „digitalen Regen“ auf allen Geräten (Wandpanels ab Firmware 0.8.0, Bedienteil, Statusdisplays) über `matrix.active` und meldet, wenn ein Gerät ihn startet.
 
 Voraussetzung: **Panel-Firmware 0.6.1 oder neuer**, für Datenpunkt-Auswahl und Patsch-Geste 0.7.0 (ältere ab 0.4 gehen, melden Zustand und Seitennamen aber nur eingeschränkt), js-controller ≥ 6.0.11, Admin ≥ 7.0.23, Node.js ≥ 20.
 
@@ -50,6 +51,16 @@ iob add esp32-4848s040
 | Anzeigedauer Meldung | für `control.toast` |
 | Nur bestätigte Werte | Schickt nur `ack=true` ans Panel. Sonst zeigt das Panel einen Befehl sofort an, noch bevor das Gerät ihn bestätigt. |
 
+### Matrix-Regen
+
+| Feld | Bedeutung |
+|---|---|
+| Matrix-Regen aktivieren | UDP-Port 7701 öffnen (Standard an) |
+| Als Broadcast senden | statt Multicast an 239.255.77.1 – falls Router oder Repeater Multicast nicht durchlassen. Muss zu den Geräten passen. |
+| Netzname | leer = Standard. Mit Namen reagieren nur Geräte mit demselben Netznamen (z. B. zum Testen). |
+
+Läuft ioBroker in **Docker**, braucht der Container das Host-Netzwerk (`network_mode: host`), sonst kommen Multicast und Broadcast nicht durch.
+
 ## Datenpunkte
 
 Je Panel unter `esp32-4848s040.<instanz>.<seriennummer>` (letzte 3 Byte der MAC, steht auch in der Web-Oberfläche des Panels):
@@ -78,6 +89,19 @@ Je Panel unter `esp32-4848s040.<instanz>.<seriennummer>` (letzte 3 Byte der MAC,
 
 `esp32-4848s040.<instanz>.info.connection` ist `true`, wenn alle aktiven Panels verbunden sind.
 
+Für alle Geräte gemeinsam unter `esp32-4848s040.<instanz>.matrix` (Protokoll: [docs/matrix-sync.md](docs/matrix-sync.md)):
+
+| Datenpunkt | Typ | Bedeutung |
+|---|---|---|
+| `matrix.active` | boolean (rw) | `true` startet den Regen auf allen Geräten, `false` stoppt ihn. Wird auch `true`, wenn ein Gerät startet, und `false` nach Ablauf oder Stopp. |
+| `matrix.duration` | number (rw) | Dauer für den nächsten Start in s, 0 = bis Stopp (Standard 60) |
+| `matrix.speed` | number (rw) | Tempo 25–400 % (Standard 100) |
+| `matrix.density` | number (rw) | Dichte 1–100 % (Standard 60) |
+| `matrix.color` | string (rw) | Grundfarbe `#rrggbb` (Standard `#00ff41`) |
+| `matrix.text` | string (rw) | Text, der im Regen erscheint (höchstens 32 Byte) |
+| `matrix.source` | string | wer den letzten Durchlauf gestartet hat (`ioBroker` oder Name des Geräts) |
+| `matrix.devices` | string (JSON) | Geräte, die sich in den letzten 3 Minuten gemeldet haben |
+
 ### Beispiele
 
 ```js
@@ -85,6 +109,13 @@ Je Panel unter `esp32-4848s040.<instanz>.<seriennummer>` (letzte 3 Byte der MAC,
 on({ id: 'hm-rpc.0.klingel.PRESS_SHORT', val: true }, () => {
     setState('esp32-4848s040.0.a1b2c3.control.toast', 'Es hat geklingelt');
     setState('esp32-4848s040.0.a1b2c3.control.page', 3);
+});
+
+// Matrix-Regen auf allen Geräten, wenn die Haustür aufgeht (30 s, mit Text)
+on({ id: 'hm-rpc.0.haustuer.STATE', val: true }, () => {
+    setState('esp32-4848s040.0.matrix.duration', 30);
+    setState('esp32-4848s040.0.matrix.text', 'WILLKOMMEN');
+    setState('esp32-4848s040.0.matrix.active', true);
 });
 
 // Nachts dunkel
@@ -96,6 +127,11 @@ schedule('0 23 * * *', () => setState('esp32-4848s040.0.a1b2c3.control.screen', 
 Der Adapter hält je Panel eine WebSocket-Verbindung auf Port 81 offen und verbindet sich nach Abbrüchen selbst neu (5 s, dann langsam bis 60 s). Das Protokoll ist in der [README der Firmware](https://github.com/Lowtec192/ESP32-4848S040#websocket-port-81-f%C3%BCr-den-iobroker-adapter) beschrieben. REST (Port 80) nutzt er nur für Systemwerte, Helligkeit, Relais, Neustart und Update.
 
 ## Changelog
+
+### 0.3.0 (2026-12-12)
+
+- Matrix-Regen: Kanal `matrix` startet/stoppt den gemeinsamen Regen auf allen Geräten per UDP und zeigt Starts der Geräte und die Teilnehmer an (Panel-Firmware 0.8.0)
+- Einstellungen im neuen Reiter „Matrix-Regen“ (Multicast/Broadcast, Netzname)
 
 ### 0.2.0 (2026-12-11)
 

@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.2.0",
+        "version": "0.3.0",
         "news": {
+            "0.3.0": {
+                "en": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
+                "de": "Matrix-Regen: Kanal matrix startet/stoppt den gemeinsamen Regen auf allen Geräten per UDP und zeigt Starts der Geräte an (Panel-Firmware 0.8.0)",
+                "ru": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
+                "pt": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
+                "nl": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
+                "fr": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
+                "it": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
+                "es": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
+                "pl": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
+                "uk": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
+                "zh-cn": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)"
+            },
             "0.2.0": {
                 "en": "Datapoint picker for the panel designer (search over panel and adapter, rooms, types), palm gesture as control.palm (panel firmware 0.7.0)",
                 "de": "Datenpunkt-Auswahl im Designer des Panels (Suche über Panel und Adapter, Räume, Typen), Patsch-Geste als control.palm (Panel-Firmware 0.7.0)",
@@ -104,7 +117,12 @@
         "interval": 60,
         "timeout": 5,
         "onlyAck": false,
-        "toastSeconds": 5
+        "toastSeconds": 5,
+        "mxEnabled": true,
+        "mxBroadcast": false,
+        "mxNet": "",
+        "mxAddress": "",
+        "mxPort": 7701
     },
     "objects": [],
     "instanceObjects": [

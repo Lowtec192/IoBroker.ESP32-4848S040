@@ -3,6 +3,7 @@
 const path = require('path');
 const { expect } = require('chai');
 const { tests } = require('@iobroker/testing');
+const dgram = require('dgram');
 const { createMockPanel } = require('./lib/mockPanel');
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -64,6 +65,11 @@ tests.integration(path.join(__dirname, '..'), {
                         timeout: 2,
                         onlyAck: false,
                         toastSeconds: 5,
+                        mxEnabled: true,
+                        mxBroadcast: false,
+                        mxNet: '',
+                        mxAddress: '127.0.0.1', // Unicast an sich selbst statt Multicast
+                        mxPort: 47711,
                     },
                 });
                 await harness.startAdapterAndWait(true);
@@ -168,6 +174,41 @@ tests.integration(path.join(__dirname, '..'), {
                 await until(async () => (await get('a1b2c3.control.palm')) === true, 3000);
                 await until(async () => (await get('a1b2c3.control.palm')) === false, 3000);
                 expect(await get('a1b2c3.info.lastPalm')).to.be.a('number');
+            });
+
+            it('Matrix-Regen: matrix.active startet/stoppt, Start eines Geräts wird gemeldet', async function () {
+                this.timeout(15000);
+                expect(await get('matrix.speed')).to.equal(100);
+                await set('matrix.duration', 0);
+                await until(async () => (await getS(`${NS}.matrix.duration`)).ack === true, 3000);
+                await set('matrix.active', true);
+                await until(async () => {
+                    const s = await getS(`${NS}.matrix.active`);
+                    return s && s.val === true && s.ack === true;
+                }, 3000);
+                expect(await get('matrix.source')).to.equal('ioBroker');
+                await set('matrix.active', false);
+                await until(async () => {
+                    const s = await getS(`${NS}.matrix.active`);
+                    return s && s.val === false && s.ack === true;
+                }, 3000);
+                // ein Gerät startet und stoppt
+                const sock = dgram.createSocket('udp4');
+                const send = o =>
+                    new Promise(r =>
+                        sock.send(Buffer.from(JSON.stringify({ p: 'mx', v: 1, ...o })), 47711, '127.0.0.1', () => r(undefined)),
+                    );
+                await send({ cmd: 'hello', src: 'bedienteil', kind: 'bedienteil', grp: '*', ver: '2.3.0' });
+                await send({ cmd: 'start', id: 'c0ffee01', t0: Date.now() + 500, dur: 0, seed: 7, src: 'bedienteil' });
+                await until(async () => (await get('matrix.active')) === true, 3000);
+                expect(await get('matrix.source')).to.equal('bedienteil');
+                expect(JSON.parse(await get('matrix.devices')).map(d => d.src)).to.include('bedienteil');
+                await send({ cmd: 'stop', id: 'andere1', fade: 500 }); // fremder Durchlauf: nichts
+                await wait(300);
+                expect(await get('matrix.active')).to.equal(true);
+                await send({ cmd: 'stop', id: 'c0ffee01', fade: 500 });
+                await until(async () => (await get('matrix.active')) === false, 3000);
+                sock.close();
             });
 
             it('Verbindungstest aus der Admin-Oberfläche', async function () {

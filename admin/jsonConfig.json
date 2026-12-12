@@ -204,6 +204,69 @@
                     "xl": 12
                 }
             }
+        },
+        "tabMatrix": {
+            "type": "panel",
+            "label": "Matrix rain",
+            "items": {
+                "mxInfo": {
+                    "type": "staticText",
+                    "text": "Shared \"digital rain\" with the panels, the control unit and the status displays (UDP, port 7701, protocol docs/matrix-sync.md). Start and stop with matrix.active; the adapter also shows when a device starts it.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "mxEnabled": {
+                    "type": "checkbox",
+                    "label": "Enable matrix rain",
+                    "default": true,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "mxBroadcast": {
+                    "type": "checkbox",
+                    "label": "Send as broadcast instead of multicast",
+                    "default": false,
+                    "newLine": true,
+                    "disabled": "!data.mxEnabled",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "mxNet": {
+                    "type": "text",
+                    "label": "Network name",
+                    "help": "empty = default; only devices with the same name react",
+                    "default": "",
+                    "newLine": true,
+                    "disabled": "!data.mxEnabled",
+                    "maxLength": 24,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "mxHint": {
+                    "type": "staticText",
+                    "text": "In Docker, ioBroker needs host networking for multicast and broadcast.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
         }
     }
 }

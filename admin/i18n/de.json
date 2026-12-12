@@ -20,5 +20,12 @@
     "Message duration": "Anzeigedauer Meldung",
     "for control.toast": "für control.toast",
     "Send only confirmed values (ack=true) to the panels": "Nur bestätigte Werte (ack=true) an die Panels schicken",
-    "Otherwise commands are shown on the panel immediately, before the device confirms them.": "Sonst zeigt das Panel Befehle sofort an, noch bevor das Gerät sie bestätigt."
+    "Otherwise commands are shown on the panel immediately, before the device confirms them.": "Sonst zeigt das Panel Befehle sofort an, noch bevor das Gerät sie bestätigt.",
+    "Matrix rain": "Matrix-Regen",
+    "Shared \"digital rain\" with the panels, the control unit and the status displays (UDP, port 7701, protocol docs/matrix-sync.md). Start and stop with matrix.active; the adapter also shows when a device starts it.": "Gemeinsamer „digitaler Regen“ mit den Panels, dem Bedienteil und den Statusdisplays (UDP, Port 7701, Protokoll docs/matrix-sync.md). Start und Stopp über matrix.active; startet ein Gerät den Regen, zeigt der Adapter das ebenfalls an.",
+    "Enable matrix rain": "Matrix-Regen aktivieren",
+    "Send as broadcast instead of multicast": "Als Broadcast statt Multicast senden",
+    "Network name": "Netzname",
+    "empty = default; only devices with the same name react": "leer = Standard; nur Geräte mit demselben Namen reagieren",
+    "In Docker, ioBroker needs host networking for multicast and broadcast.": "In Docker braucht ioBroker für Multicast und Broadcast das Host-Netzwerk."
 }

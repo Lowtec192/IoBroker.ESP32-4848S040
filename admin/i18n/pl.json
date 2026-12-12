@@ -20,5 +20,12 @@
     "Message duration": "Message duration",
     "for control.toast": "for control.toast",
     "Send only confirmed values (ack=true) to the panels": "Send only confirmed values (ack=true) to the panels",
-    "Otherwise commands are shown on the panel immediately, before the device confirms them.": "Otherwise commands are shown on the panel immediately, before the device confirms them."
+    "Otherwise commands are shown on the panel immediately, before the device confirms them.": "Otherwise commands are shown on the panel immediately, before the device confirms them.",
+    "Matrix rain": "Matrix rain",
+    "Shared \"digital rain\" with the panels, the control unit and the status displays (UDP, port 7701, protocol docs/matrix-sync.md). Start and stop with matrix.active; the adapter also shows when a device starts it.": "Shared \"digital rain\" with the panels, the control unit and the status displays (UDP, port 7701, protocol docs/matrix-sync.md). Start and stop with matrix.active; the adapter also shows when a device starts it.",
+    "Enable matrix rain": "Enable matrix rain",
+    "Send as broadcast instead of multicast": "Send as broadcast instead of multicast",
+    "Network name": "Network name",
+    "empty = default; only devices with the same name react": "empty = default; only devices with the same name react",
+    "In Docker, ioBroker needs host networking for multicast and broadcast.": "In Docker, ioBroker needs host networking for multicast and broadcast."
 }
