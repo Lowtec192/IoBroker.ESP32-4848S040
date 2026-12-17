@@ -4,11 +4,11 @@
     "items": {
         "tabPanels": {
             "type": "panel",
-            "label": "Panels",
+            "label": "Devices",
             "items": {
                 "info1": {
                     "type": "staticText",
-                    "text": "One row per panel. Address: IP address (most reliable) or host name such as wandpanel-a1b2c3.local. The objects of a panel are created under its serial number as soon as it is connected.",
+                    "text": "One row per device: wall panel (ESP32-4848S040) or status display (MAX7219). Address: IP address (most reliable) or host name such as wandpanel-a1b2c3.local. Type \"automatic\" asks the device. The objects of a device are created under its serial number as soon as it is connected.",
                     "newLine": true,
                     "xs": 12,
                     "sm": 12,
@@ -31,14 +31,35 @@
                             "type": "checkbox",
                             "attr": "enabled",
                             "title": "Active",
-                            "width": "8%",
+                            "width": "6%",
                             "default": true
+                        },
+                        {
+                            "type": "select",
+                            "attr": "type",
+                            "title": "Type",
+                            "width": "13%",
+                            "default": "auto",
+                            "options": [
+                                {
+                                    "label": "automatic",
+                                    "value": "auto"
+                                },
+                                {
+                                    "label": "Wall panel",
+                                    "value": "wandpanel"
+                                },
+                                {
+                                    "label": "Status display",
+                                    "value": "statusdisplay"
+                                }
+                            ]
                         },
                         {
                             "type": "text",
                             "attr": "name",
                             "title": "Name (optional)",
-                            "width": "25%",
+                            "width": "17%",
                             "filter": true,
                             "sort": true,
                             "default": ""
@@ -47,7 +68,7 @@
                             "type": "text",
                             "attr": "host",
                             "title": "IP address or host name",
-                            "width": "32%",
+                            "width": "22%",
                             "filter": true,
                             "sort": true,
                             "default": "",
@@ -58,16 +79,33 @@
                             "type": "password",
                             "attr": "apiKey",
                             "title": "API key (only if different)",
-                            "width": "35%",
+                            "width": "16%",
                             "default": "",
                             "visible": true
+                        },
+                        {
+                            "type": "text",
+                            "attr": "user",
+                            "title": "User (status display)",
+                            "width": "12%",
+                            "default": "",
+                            "hidden": "data.type === \"wandpanel\""
+                        },
+                        {
+                            "type": "password",
+                            "attr": "password",
+                            "title": "Password",
+                            "width": "14%",
+                            "default": "",
+                            "visible": true,
+                            "hidden": "data.type === \"wandpanel\""
                         }
                     ]
                 },
                 "discoverBtn": {
                     "type": "sendTo",
                     "command": "discoverAdd",
-                    "label": "Search network and add new panels",
+                    "label": "Search network and add new devices",
                     "useNative": true,
                     "jsonData": "{\"panels\": ${JSON.stringify(data.panels || [])}}",
                     "variant": "outlined",
@@ -90,6 +128,32 @@
                     "lg": 8,
                     "xl": 8
                 },
+                "importBtn": {
+                    "type": "sendTo",
+                    "command": "importStatusdisplay",
+                    "label": "Take over from adapter statusdisplay",
+                    "useNative": true,
+                    "jsonData": "{\"panels\": ${JSON.stringify(data.panels || [])}}",
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "timeout": 30000,
+                    "icon": "auto",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "importHint": {
+                    "type": "staticText",
+                    "text": "Adds the display of an instance of the old adapter statusdisplay and writes its table \"Send values\" into the services of the display (display firmware 3.35 or newer). Then save. The old adapter can be removed afterwards; object paths change, see README.",
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 8,
+                    "xl": 8
+                },
                 "testHost": {
                     "type": "text",
                     "label": "Test address",
@@ -100,11 +164,30 @@
                     "lg": 3,
                     "xl": 3
                 },
+                "testUser": {
+                    "type": "text",
+                    "label": "User (optional)",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 2,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "testPass": {
+                    "type": "password",
+                    "label": "Password",
+                    "visible": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 2,
+                    "lg": 2,
+                    "xl": 2
+                },
                 "testBtn": {
                     "type": "sendTo",
                     "command": "test",
                     "label": "Test connection",
-                    "jsonData": "{\"host\":\"${data.testHost}\",\"apiKey\":\"${data.apiKey}\"}",
+                    "jsonData": "{\"host\":\"${data.testHost}\",\"apiKey\":\"${data.apiKey}\",\"user\":\"${data.testUser || ''}\",\"password\":\"${data.testPass || ''}\"}",
                     "variant": "outlined",
                     "showProcess": true,
                     "timeout": 15000,
@@ -128,7 +211,7 @@
                 },
                 "authInfo": {
                     "type": "staticText",
-                    "text": "Only needed if an API key is set on the panels (web interface, Settings, Access). Applies to all panels; a key in the panel table takes precedence.",
+                    "text": "Only needed if an API key is set on the devices (web interface, Settings, Access). Applies to all devices; a key in the device table takes precedence. Status displays with login can also use user and password from the device table.",
                     "newLine": true,
                     "xs": 12,
                     "sm": 12,
@@ -155,12 +238,25 @@
                 },
                 "interval": {
                     "type": "number",
-                    "label": "Status interval",
-                    "help": "System values (WLAN, temperature, memory, SD card) are read this often. Values for the tiles are sent immediately.",
+                    "label": "Status interval (wall panels)",
+                    "help": "Wall panels: system values (WLAN, temperature, memory, SD card) are read this often. Values for the tiles are sent immediately.",
                     "min": 10,
                     "max": 3600,
                     "unit": "s",
                     "newLine": true,
+                    "xs": 12,
+                    "sm": 4,
+                    "md": 3,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "sdInterval": {
+                    "type": "number",
+                    "label": "Status display query",
+                    "help": "Status displays are asked this often for their state (display, faults, services, sensors). From display firmware 3.35 changes are fetched at once anyway.",
+                    "min": 2,
+                    "max": 3600,
+                    "unit": "s",
                     "xs": 12,
                     "sm": 4,
                     "md": 3,
@@ -194,8 +290,8 @@
                 },
                 "onlyAck": {
                     "type": "checkbox",
-                    "label": "Send only confirmed values (ack=true) to the panels",
-                    "help": "Otherwise commands are shown on the panel immediately, before the device confirms them.",
+                    "label": "Send only confirmed values (ack=true) to the devices",
+                    "help": "Otherwise commands are shown on the device immediately, before the target confirms them.",
                     "newLine": true,
                     "xs": 12,
                     "sm": 12,

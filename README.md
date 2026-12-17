@@ -2,17 +2,22 @@
 
 # ioBroker.esp32-4848s040
 
-Adapter für das **Wandpanel** (GUITION ESP32-4848S040) mit der Firmware aus [Lowtec192/ESP32-4848S040](https://github.com/Lowtec192/ESP32-4848S040). Die Seiten entstehen im Designer der Web-Oberfläche des Panels; der Adapter sorgt dafür, dass die Kacheln die ioBroker-Werte zeigen und Bedienungen in ioBroker ankommen.
+Ein Adapter für Lowtecs ESP32-Geräte, mehrere je Instanz, jedes unter seiner Seriennummer:
 
-- **Automatisch abonniert:** Das Panel meldet, welche Datenpunkte seine Kacheln brauchen. Genau diese abonniert der Adapter und schickt jede Änderung sofort per WebSocket. Nach einer Layout-Änderung im Designer passt sich das ohne Zutun an.
-- **Bedienung:** Tippen, Regler, Thermostat usw. am Panel setzen den Datenpunkt als Befehl (`ack=false`). Der Text vom Panel wird passend zu `common.type` umgewandelt (Zahl mit Komma, Wahrheitswert, Grenzen `min`/`max`).
-- **Steuerung des Panels:** Seite, Bildschirm an/aus, Helligkeit, Meldung einblenden, Relais, Neustart, Firmware-Update.
-- **Mehrere Panels je Instanz**, Suche im Netz per mDNS.
-- **Datenpunkt-Auswahl im Designer** (ab Panel-Firmware 0.7.0): Der Knopf „Auswählen“ neben jedem ID-Feld durchsucht den Objektbaum über den Adapter – nach ID, Name, Kanal und Raum, auf Wunsch nur passende Typen. Einheit und Grenzen werden mit übernommen.
-- **Patsch-Geste** (ab 0.7.0): Drückt jemand mit der flachen Hand auf das Panel, wird `control.palm` für eine Sekunde `true`.
-- **Matrix-Regen** (ab Adapter 0.3.0): startet und stoppt den gemeinsamen „digitalen Regen“ auf allen Geräten (Wandpanels ab Firmware 0.8.0, Bedienteil, Statusdisplays) über `matrix.active` und meldet, wenn ein Gerät ihn startet.
+- **Wandpanel** (GUITION ESP32-4848S040) mit der Firmware aus [Lowtec192/ESP32-4848S040](https://github.com/Lowtec192/ESP32-4848S040). Die Seiten entstehen im Designer der Web-Oberfläche des Panels; der Adapter sorgt dafür, dass die Kacheln die ioBroker-Werte zeigen und Bedienungen in ioBroker ankommen.
+- **Statusdisplay** (MAX7219-LED-Matrix, Seeed XIAO ESP32-C6/S3) mit der Firmware aus [Lowtec192/Statusdisplay](https://github.com/Lowtec192/Statusdisplay) – ab Adapter 0.4.0, ersetzt den Adapter [statusdisplay](https://github.com/Lowtec192/ioBroker.statusdisplay) (siehe [Umzug](#umzug-vom-adapter-statusdisplay)).
 
-Voraussetzung: **Panel-Firmware 0.6.1 oder neuer**, für Datenpunkt-Auswahl und Patsch-Geste 0.7.0 (ältere ab 0.4 gehen, melden Zustand und Seitennamen aber nur eingeschränkt), js-controller ≥ 6.0.11, Admin ≥ 7.0.23, Node.js ≥ 20.
+Was der Adapter kann:
+
+- **Automatisch abonniert:** Das Gerät meldet, welche Datenpunkte es braucht – beim Panel die Kacheln, beim Statusdisplay (ab Firmware 3.35) die Dienste und Taster. Genau diese abonniert der Adapter und schickt jede Änderung sofort per WebSocket. Nach einer Änderung am Gerät passt sich das ohne Zutun an.
+- **Bedienung:** Tippen, Regler, Thermostat usw. am Panel und Taster am Statusdisplay setzen den Datenpunkt als Befehl (`ack=false`). Der Text vom Gerät wird passend zu `common.type` umgewandelt (Zahl mit Komma, Wahrheitswert, Grenzen `min`/`max`).
+- **Datenpunkt-Auswahl am Gerät:** Der Knopf „Auswählen“ im Designer des Panels (ab Panel-Firmware 0.7.0) bzw. „…“ an Diensten und Tastern des Statusdisplays (ab 3.35) durchsucht den Objektbaum über den Adapter – nach ID, Name, Kanal und Raum, auf Wunsch nur passende Typen. Einheit und Grenzen werden mit übernommen.
+- **Steuerung:** Panel: Seite, Bildschirm an/aus, Helligkeit, Meldung einblenden, Relais. Statusdisplay: Modus, Helligkeit, Lauf- und Prioritätstexte, Töne, Timer, Störungen quittieren. Beide: Neustart, Firmware-Update.
+- **Patsch-Geste** (Panel ab 0.7.0): Drückt jemand mit der flachen Hand auf das Panel, wird `control.palm` für eine Sekunde `true`.
+- **Matrix-Regen**: startet und stoppt den gemeinsamen „digitalen Regen“ auf allen Geräten (Wandpanels ab Firmware 0.8.0, Bedienteil, Statusdisplays ab 3.34) über `matrix.active` und meldet, wenn ein Gerät ihn startet.
+- **Suche im Netz** per mDNS findet beide Gerätetypen.
+
+Voraussetzung: **Panel-Firmware 0.6.1 oder neuer** (Datenpunkt-Auswahl und Patsch-Geste ab 0.7.0), **Statusdisplay ab 3.16**, für Datenpunkte an Diensten/Tastern und die Suche ab **3.35**; js-controller ≥ 6.0.11, Admin ≥ 7.0.23, Node.js ≥ 20.
 
 ## Installation
 
@@ -30,26 +35,29 @@ iob add esp32-4848s040
 
 ## Einstellungen
 
-### Panels
+### Geräte
 
 | Feld | Bedeutung |
 |---|---|
 | Aktiv | Zeile vorübergehend abschalten, ohne sie zu löschen |
-| Name | Optional, sonst nimmt der Adapter den Namen aus dem Panel |
+| Typ | *automatisch* fragt das Gerät (`/api/status`), sonst Wandpanel oder Statusdisplay |
+| Name | Optional, sonst nimmt der Adapter den Namen aus dem Gerät |
 | IP-Adresse oder Hostname | Feste IP ist am zuverlässigsten; `wandpanel-a1b2c3.local` geht auch ohne Avahi auf dem ioBroker-Rechner |
-| API-Schlüssel | Nur, wenn dieses Panel einen anderen Schlüssel hat als unter *Optionen* eingetragen |
+| API-Schlüssel | Nur, wenn dieses Gerät einen anderen Schlüssel hat als unter *Optionen* eingetragen |
+| Benutzer / Passwort | Nur Statusdisplay: Anmeldung der Web-Oberfläche, falls dort kein API-Schlüssel gesetzt ist |
 
-**Im Netz suchen und neue Panels hinzufügen** findet Panels per mDNS und hängt neue Zeilen an (danach speichern). In Docker ohne Host-Netz klappt mDNS meist nicht – dann die IP eintragen. **Verbindung testen** fragt eine Adresse mit dem eingetragenen Schlüssel ab. Beides braucht eine laufende Instanz.
+**Im Netz suchen und neue Geräte hinzufügen** findet Panels und Statusdisplays per mDNS und hängt neue Zeilen an (danach speichern). In Docker ohne Host-Netz klappt mDNS meist nicht – dann die IP eintragen. **Verbindung testen** fragt eine Adresse mit dem eingetragenen Schlüssel (oder Benutzer/Passwort) ab. **Aus Adapter statusdisplay übernehmen** siehe [Umzug](#umzug-vom-adapter-statusdisplay). Alles braucht eine laufende Instanz.
 
 ### Optionen
 
 | Feld | Bedeutung |
 |---|---|
-| API-Schlüssel | Gilt für alle Panels. Nur nötig, wenn auf dem Panel unter *Einstellungen → Zugang* ein API-Schlüssel gesetzt ist. Wird verschlüsselt gespeichert. |
-| Status-Intervall | Wie oft Systemwerte (WLAN, Temperatur, Speicher, SD-Karte) gelesen werden, Standard 60 s. Kachelwerte und Zustand gehen sofort. |
+| API-Schlüssel | Gilt für alle Geräte. Nur nötig, wenn auf dem Gerät unter *Einstellungen → Zugang* ein API-Schlüssel gesetzt ist. Wird verschlüsselt gespeichert. |
+| Status-Intervall (Wandpanels) | Wie oft Systemwerte (WLAN, Temperatur, Speicher, SD-Karte) gelesen werden, Standard 60 s. Kachelwerte und Zustand gehen sofort. |
+| Abfrage Statusdisplays | Wie oft der Zustand eines Statusdisplays abgefragt wird, Standard 10 s. Ab Firmware 3.35 meldet das Display Änderungen (Modus, Störung, Taster, Timer …) selbst, dann kommt die Abfrage sofort. |
 | Zeitlimit | für REST-Aufrufe und den Verbindungsaufbau |
 | Anzeigedauer Meldung | für `control.toast` |
-| Nur bestätigte Werte | Schickt nur `ack=true` ans Panel. Sonst zeigt das Panel einen Befehl sofort an, noch bevor das Gerät ihn bestätigt. |
+| Nur bestätigte Werte | Schickt nur `ack=true` an die Geräte. Sonst zeigt das Gerät einen Befehl sofort an, noch bevor das Ziel ihn bestätigt. |
 
 ### Matrix-Regen
 
@@ -63,31 +71,69 @@ Läuft ioBroker in **Docker**, braucht der Container das Host-Netzwerk (`network
 
 ## Datenpunkte
 
-Je Panel unter `esp32-4848s040.<instanz>.<seriennummer>` (letzte 3 Byte der MAC, steht auch in der Web-Oberfläche des Panels):
+Je Gerät unter `esp32-4848s040.<instanz>.<seriennummer>` (letzte 3 Byte der MAC in Kleinbuchstaben, steht auch in der Web-Oberfläche des Geräts). Das Geräte-Objekt trägt den Typ in `native.type`.
+
+### Grundgerüst (alle Geräte)
 
 | Datenpunkt | Typ | Bedeutung |
 |---|---|---|
-| `info.connected` | boolean | Panel verbunden |
-| `info.name`, `info.host`, `info.ip`, `info.serial`, `info.version` | string | Gerätedaten |
-| `info.rssi`, `info.uptime`, `info.temperature`, `info.heapFree`, `info.psramFree` | number | Systemwerte |
-| `info.sd`, `info.sdFree` | boolean / number | SD-Karte eingebunden, freier Platz in MB |
+| `info.connected` | boolean | Gerät verbunden (Panel: WebSocket, Statusdisplay: REST-Abfrage) |
+| `info.type` | string | `wandpanel` oder `statusdisplay` |
+| `info.name`, `info.host`, `info.ip`, `info.serial`, `info.version`, `info.board` | string | Name aus dem Gerät, eingetragene Adresse, IP, Seriennummer, Firmware, Board |
+| `info.rssi`, `info.uptime`, `info.heapFree` | number | WLAN in dBm, Laufzeit in s, freier Speicher in kB |
 | `info.updateAvailable`, `info.latestVersion` | boolean / string | neue Firmware auf GitHub |
+| `info.lastError` | string | letzter Fehler (Befehl abgelehnt, Gerät nicht erreichbar …) |
 | `info.datapoints` | number | Anzahl der abonnierten Datenpunkte |
+| `control.brightness` | number (rw) | Helligkeit in % (Panel 5–100, Statusdisplay 0–100 = Stufe 0–15) |
+| `control.restart` | button | Gerät neu starten |
+| `control.updateCheck`, `control.updateInstall` | button | Firmware aus GitHub prüfen bzw. installieren |
+
+`esp32-4848s040.<instanz>.info.connection` ist `true`, wenn alle aktiven Geräte verbunden sind.
+
+### Nur Wandpanel
+
+| Datenpunkt | Typ | Bedeutung |
+|---|---|---|
+| `info.temperature`, `info.psramFree` | number | Chip-Temperatur, freier PSRAM in kB |
+| `info.sd`, `info.sdFree` | boolean / number | SD-Karte eingebunden, freier Platz in MB |
 | `control.page` | number (rw) | angezeigte Seite, 0 = erste; die Seitennamen stehen in `common.states` |
 | `control.pageName` | string | Name der angezeigten Seite |
 | `control.screen` | boolean (rw) | Bildschirm an; `false` schaltet die Beleuchtung aus, bis jemand das Panel berührt |
 | `control.sleep` | number | 0 = an, 1 = gedimmt/Bildschirmschoner, 2 = aus |
-| `control.brightness` | number (rw) | Helligkeit (Einstellung), 5–100 % |
 | `control.backlight` | number | aktuelle Beleuchtung in % |
 | `control.wake` | button | Bildschirm aufwecken |
 | `control.palm` | boolean | 1 s lang `true`, wenn jemand mit der flachen Hand auf das Panel drückt |
 | `info.lastPalm` | number | Zeitpunkt der letzten Patsch-Geste |
 | `control.toast` | string (rw) | Text kurz auf dem Panel einblenden |
-| `control.restart` | button | Panel neu starten |
-| `control.updateCheck`, `control.updateInstall` | button | Firmware aus GitHub prüfen bzw. installieren |
 | `relays.1` … `relays.3` | boolean (rw) | nur bei der Relais-Variante (in der Panel-Web-Oberfläche eingeschaltet) |
 
-`esp32-4848s040.<instanz>.info.connection` ist `true`, wenn alle aktiven Panels verbunden sind.
+### Nur Statusdisplay
+
+Beschreibbare Datenpunkte sind fett. Nach einem Befehl holt der Adapter den Status sofort neu; ein Befehl wird erst bestätigt (`ack`), wenn das Display ihn angenommen hat. Lehnt das Display ab (z. B. Lauftexte ausgeschaltet), bleibt der Wert unbestätigt, und die Meldung steht im Log und in `info.lastError`.
+
+**info:** `build`, `heapBlock` (größter freier Block in kB), `load` (% Last der Hauptschleife), `fps`, `role` (master/slave/solo), `websocket` (WebSocket verbunden, ab Firmware 3.35); **control:** **`refresh`** (sofort abfragen)
+
+**display:** **`power`** (`false` = Modus „Aus“, `true` = letzter Modus), **`mode`** (`auto`/`clock`/`overview`/`news`/`off`), **`brightness`** (Stufe 0..15, setzt eine feste Helligkeit – Zeitplan pausiert; dasselbe in % ist `control.brightness`), **`brightnessAuto`**, **`servicesOn`**/**`textOn`**/**`rssOn`**, **`scrollSpeed`** (ms pro Pixel, 10 = schnell … 120 = langsam), `lit`, `screen`, `page`, `scheduleOff`, `scheduleRule`
+
+**text:** **`ticker`** (einmal durchlaufen lassen), **`prio`** (Prioritätstext, bleibt stehen; leer = löschen), **`prioBlink`**, **`clear`**, `running`
+
+**alerts:** `pending`, `count`, `text`, `list` (JSON), `alarm`, **`ack`**, **`beep`** (`info`/`ok`/`fehler`/`stoerung`/`alarm`), **`melody`** (RTTTL, z. B. `Pling:d=16,o=6,b=200:c,e,g`)
+
+**services.\<name\>:** `label`, `value`, `status` (ok/warn/err), `stale` · **sensors.\<seriennummer\>:** `name`, `chip`, `temperature`, `humidity`, `pressure`, `gas`, `smell`, `warm`, `age`, dazu `sensors.alarm` · **slaves.\<seriennummer\>:** `name`, `online`, `paired`, `modules`, `rssi`, `firmware`, `outdated`, `led`, **`prio`** (eigener Prioritätstext nur für diesen Slave)
+
+**weather:** `place`, `temperature`, `feelsLike`, `humidity`, `wind`, `gusts`, `code`, `text`, `icon`, `todayMax`, `todayMin`, `todayText`, `rainProbability`, `rain`, `sunrise`, `sunset` · **waste:** `next`, `nextDate`, `days`, `when`, `reminder`, `reminderActive`, **`ack`**
+
+**timer:** **`start`** (Zahl = Minuten, oder `90s`, `5m`, `1h`, `4:30`), **`name`**, `running`, `ringing`, `remaining`, `duration`, **`stop`**, **`ack`**
+
+**buttons.b\<n\>:** `name`, `count`, **`pressed`** = `short`/`long` – wird bei jedem neuen Druck geschrieben, auch mit gleichem Wert; in Skripten also mit `change: 'any'` reagieren. Ab Firmware 3.35 meldet das Display jeden Druck sofort. Soll ein Taster nur etwas schalten, geht das ohne Skript: am Display die Aktion „ioBroker-Datenpunkt setzen“ wählen.
+
+**printers.\<name\>:** `name`, `reachable`, `state`, `stateText`, `printing`, `progress`, `remain`, `file`, `nozzle`/`nozzleTarget`, `bed`/`bedTarget`, `layer`/`layers`, `error`
+
+Kanäle für Dienste, Sensoren, Drucker, Slaves und Taster entstehen, sobald sie auftauchen. Verschwundene werden nicht gelöscht – bei Bedarf im Objekte-Reiter von Hand entfernen.
+
+**Datenpunkte am Display (ab Firmware 3.35):** In der Web-Oberfläche des Displays bei einem Dienst als Quelle „ioBroker-Datenpunkt …“ wählen und mit „…“ im Objektbaum suchen; dazu, wie der Wert gilt (automatisch, Zahl, Text, Zustand, Zustand umgekehrt). Bei Tastern die Aktion „ioBroker-Datenpunkt setzen“ mit Wert (leer = umschalten). Die Zuordnung steht im Display, nicht im Adapter. Solange der Adapter verbunden ist, gelten diese Dienste als aktuell – ein Zeitlimit am Dienst greift erst, wenn die Verbindung weg ist.
+
+### Matrix-Regen
 
 Für alle Geräte gemeinsam unter `esp32-4848s040.<instanz>.matrix` (Protokoll: [docs/matrix-sync.md](docs/matrix-sync.md)):
 
@@ -99,6 +145,7 @@ Für alle Geräte gemeinsam unter `esp32-4848s040.<instanz>.matrix` (Protokoll: 
 | `matrix.density` | number (rw) | Dichte 1–100 % (Standard 60) |
 | `matrix.color` | string (rw) | Grundfarbe `#rrggbb` (Standard `#00ff41`) |
 | `matrix.text` | string (rw) | Text, der im Regen erscheint (höchstens 32 Byte) |
+| `matrix.group` | string (rw) | `*` = alle Geräte (Standard), sonst z. B. `rack` – nur die Statusdisplays im Verbund |
 | `matrix.source` | string | wer den letzten Durchlauf gestartet hat (`ioBroker` oder Name des Geräts) |
 | `matrix.devices` | string (JSON) | Geräte, die sich in den letzten 3 Minuten gemeldet haben |
 
@@ -118,15 +165,57 @@ on({ id: 'hm-rpc.0.haustuer.STATE', val: true }, () => {
     setState('esp32-4848s040.0.matrix.active', true);
 });
 
-// Nachts dunkel
-schedule('0 23 * * *', () => setState('esp32-4848s040.0.a1b2c3.control.screen', false));
+// Nachts dunkel: Panel aus, Statusdisplay aus, morgens wieder an
+schedule('0 23 * * *', () => {
+    setState('esp32-4848s040.0.a1b2c3.control.screen', false);
+    setState('esp32-4848s040.0.c0ffee.display.power', false);
+});
+schedule('0 6 * * *', () => setState('esp32-4848s040.0.c0ffee.display.power', true));
+
+// Hinweis am Statusdisplay, wenn die Waschmaschine fertig ist
+on({ id: 'shelly.0.waschmaschine.fertig', val: true }, () => {
+    setState('esp32-4848s040.0.c0ffee.text.prio', 'Waschmaschine fertig');
+});
 ```
+
+## Umzug vom Adapter statusdisplay
+
+Der Adapter [statusdisplay](https://github.com/Lowtec192/ioBroker.statusdisplay) wird nicht weiterentwickelt; hier kann er alles und mehr.
+
+1. Display-Firmware auf **3.35** bringen (Web-Oberfläche → System → Online-Update).
+2. In dieser Instanz unter *Geräte* auf **Aus Adapter statusdisplay übernehmen** klicken. Das Display bekommt eine Zeile, und die Tabelle „Werte senden“ des alten Adapters landet als Datenpunkt direkt an den Diensten des Displays. Den API-Schlüssel bzw. das Passwort gibt der alte Adapter nicht heraus: Ist am Display eine Anmeldung eingeschaltet, Schlüssel oder Passwort in der Zeile eintragen, speichern und den Knopf noch einmal drücken.
+3. Speichern, prüfen, dann die Instanz `statusdisplay.0` löschen.
+4. Skripte und Visualisierungen umstellen – die Pfade ändern sich so:
+
+| bisher (`statusdisplay.0.…`) | jetzt (`esp32-4848s040.0.<seriennummer>.…`) |
+|---|---|
+| `info.connection` | `info.connected` |
+| `info.host` (Hostname) | `info.name` |
+| `info.heap` (Byte) | `info.heapFree` (kB) |
+| `info.heapBlock` (Byte) | `info.heapBlock` (kB) |
+| `control.reboot` | `control.restart` |
+| `matrix.*` | `esp32-4848s040.0.matrix.*` (für alle Geräte, ohne Seriennummer) |
+| alles andere, z. B. `display.mode`, `text.prio`, `alerts.ack`, `timer.start` | gleicher Name unter der Seriennummer |
+
+Neu sind `info.type`, `info.websocket`, `info.datapoints` und `control.brightness` (Helligkeit in %).
+
 
 ## So funktioniert die Verbindung
 
-Der Adapter hält je Panel eine WebSocket-Verbindung auf Port 81 offen und verbindet sich nach Abbrüchen selbst neu (5 s, dann langsam bis 60 s). Das Protokoll ist in der [README der Firmware](https://github.com/Lowtec192/ESP32-4848S040#websocket-port-81-f%C3%BCr-den-iobroker-adapter) beschrieben. REST (Port 80) nutzt er nur für Systemwerte, Helligkeit, Relais, Neustart und Update.
+Der Adapter hält je Gerät eine WebSocket-Verbindung auf Port 81 offen und verbindet sich nach Abbrüchen selbst neu (5 s, dann langsam bis 60 s). Das Protokoll ist in der [README der Panel-Firmware](https://github.com/Lowtec192/ESP32-4848S040#websocket-port-81-f%C3%BCr-den-iobroker-adapter) beschrieben; das Statusdisplay spricht dieselben Nachrichten (`hello`, `info`, `ids`, `vals`/`val`, `set`, `objq`/`objr`) und zusätzlich `poke` („Zustand hat sich geändert“). Die Anmeldung schickt den API-Schlüssel und – beim Statusdisplay – Benutzer/Passwort mit.
+
+REST (Port 80) nutzt der Adapter beim Panel nur für Systemwerte, Helligkeit, Relais, Neustart und Update. Beim Statusdisplay kommt der ganze Zustand aus `GET /api/status`, und Befehle gehen über `/api/cmd`, `/api/text`, `/api/beep`, `/api/timer`, `/api/waste`, `/api/online` und `/api/reboot`. Anfragen an ein Gerät laufen nacheinander, nie gleichzeitig.
 
 ## Changelog
+
+### 0.4.0 (2026-12-17)
+
+- Statusdisplays (MAX7219, Firmware Lowtec192/Statusdisplay) als zweiter Gerätetyp, je Gerät unter der Seriennummer: alle Werte und Befehle des bisherigen Adapters statusdisplay
+- Ab Display-Firmware 3.35: Datenpunkte für Dienste und Taster wählt man am Display (Suche im Objektbaum über den Adapter), Werte gehen sofort per WebSocket, Taster setzen Datenpunkte ohne Skript, Änderungen am Display kommen sofort
+- Gemeinsames Grundgerüst für alle Geräte: `info.type`, `info.board`, `info.lastError`, `control.brightness` in %
+- Geräte-Tabelle mit Typ (automatisch/Wandpanel/Statusdisplay) und Benutzer/Passwort, mDNS findet beide Typen
+- Knopf „Aus Adapter statusdisplay übernehmen“ (Display und Tabelle „Werte senden“)
+- `matrix.group`: Regen nur für eine Gruppe, z. B. `rack`
 
 ### 0.3.0 (2026-12-12)
 

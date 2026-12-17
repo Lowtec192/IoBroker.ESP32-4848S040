@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.3.0",
+        "version": "0.4.0",
         "news": {
+            "0.4.0": {
+                "en": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
+                "de": "Statusdisplays (MAX7219) als zweiter Gerätetyp unter ihrer Seriennummer: alle Werte und Befehle des bisherigen Adapters statusdisplay, dazu Datenpunkte für Dienste und Taster, ausgewählt am Display (Firmware 3.35); Übernahme-Knopf für den alten Adapter; gemeinsames Grundgerüst info.* / control.* für alle Geräte; matrix.group",
+                "ru": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
+                "pt": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
+                "nl": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
+                "fr": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
+                "it": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
+                "es": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
+                "pl": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
+                "uk": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
+                "zh-cn": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group"
+            },
             "0.3.0": {
                 "en": "Matrix rain: channel matrix starts/stops the shared rain on all devices via UDP and shows starts of the devices (panel firmware 0.8.0)",
                 "de": "Matrix-Regen: Kanal matrix startet/stoppt den gemeinsamen Regen auf allen Geräten per UDP und zeigt Starts der Geräte an (Panel-Firmware 0.8.0)",
@@ -44,30 +57,30 @@
             }
         },
         "titleLang": {
-            "en": "Wall panel ESP32-4848S040",
-            "de": "Wandpanel ESP32-4848S040",
-            "ru": "Wall panel ESP32-4848S040",
-            "pt": "Wall panel ESP32-4848S040",
-            "nl": "Wall panel ESP32-4848S040",
-            "fr": "Wall panel ESP32-4848S040",
-            "it": "Wall panel ESP32-4848S040",
-            "es": "Wall panel ESP32-4848S040",
-            "pl": "Wall panel ESP32-4848S040",
-            "uk": "Wall panel ESP32-4848S040",
-            "zh-cn": "Wall panel ESP32-4848S040"
+            "en": "Wall panel ESP32-4848S040 and status display",
+            "de": "Wandpanel ESP32-4848S040 und Statusdisplay",
+            "ru": "Wall panel ESP32-4848S040 and status display",
+            "pt": "Wall panel ESP32-4848S040 and status display",
+            "nl": "Wall panel ESP32-4848S040 and status display",
+            "fr": "Wall panel ESP32-4848S040 and status display",
+            "it": "Wall panel ESP32-4848S040 and status display",
+            "es": "Wall panel ESP32-4848S040 and status display",
+            "pl": "Wall panel ESP32-4848S040 and status display",
+            "uk": "Wall panel ESP32-4848S040 and status display",
+            "zh-cn": "Wall panel ESP32-4848S040 and status display"
         },
         "desc": {
-            "en": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
-            "de": "Bindet GUITION-ESP32-4848S040-Wandpanels mit der Wandpanel-Firmware an: Kacheln zeigen und schalten ioBroker-Datenpunkte",
-            "ru": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
-            "pt": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
-            "nl": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
-            "fr": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
-            "it": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
-            "es": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
-            "pl": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
-            "uk": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states",
-            "zh-cn": "Connects GUITION ESP32-4848S040 wall panels with the Wandpanel firmware: tiles show and switch ioBroker states"
+            "en": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance",
+            "de": "Bindet GUITION-ESP32-4848S040-Wandpanels und MAX7219-Statusdisplays (Firmware von Lowtec192) an: Kacheln, Dienste und Taster nutzen ioBroker-Datenpunkte, mehrere Geräte je Instanz",
+            "ru": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance",
+            "pt": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance",
+            "nl": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance",
+            "fr": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance",
+            "it": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance",
+            "es": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance",
+            "pl": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance",
+            "uk": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance",
+            "zh-cn": "Connects GUITION ESP32-4848S040 wall panels and MAX7219 status displays (Lowtec192 firmware): tiles, services and buttons use ioBroker states, several devices per instance"
         },
         "authors": [
             "Lowtec <github@lowtec-tutorials.de>"
@@ -78,7 +91,10 @@
             "guition",
             "touch panel",
             "lvgl",
-            "esp32"
+            "esp32",
+            "statusdisplay",
+            "max7219",
+            "led matrix"
         ],
         "licenseInformation": {
             "type": "free",
@@ -115,6 +131,7 @@
         "panels": [],
         "apiKey": "",
         "interval": 60,
+        "sdInterval": 10,
         "timeout": 5,
         "onlyAck": false,
         "toastSeconds": 5,

@@ -1,14 +1,21 @@
 'use strict';
 
 /*
- * ioBroker-Adapter für das Wandpanel (GUITION ESP32-4848S040, Firmware Lowtec192/ESP32-4848S040).
+ * ioBroker-Adapter für Lowtecs ESP32-Geräte, mehrere je Instanz, jedes unter seiner Seriennummer:
  *
- * Je Panel eine WebSocket-Verbindung (Port 81):
+ * Wandpanel (GUITION ESP32-4848S040, Firmware Lowtec192/ESP32-4848S040), WebSocket Port 81:
  *   - das Panel meldet, welche ioBroker-IDs seine Kacheln brauchen ("info"/"ids");
  *     der Adapter abonniert genau diese Datenpunkte und schickt jede Änderung ans Panel
  *   - Bedienungen am Panel ("set") setzt der Adapter als Befehl (ack=false), passend zu common.type
  *   - Zustand (Seite, Bildschirm, Helligkeit, Relais, Update) kommt sofort per "st"
- * Zusätzlich alle <interval> s GET /api/status für Systemwerte (WLAN, Temperatur, Speicher, SD-Karte).
+ *   Zusätzlich alle <interval> s GET /api/status für Systemwerte (WLAN, Temperatur, Speicher, SD-Karte).
+ *
+ * Statusdisplay (MAX7219, Firmware Lowtec192/Statusdisplay), lib/statusdisplay.js:
+ *   - alle <sdInterval> s GET /api/status -> Datenpunkte (Anzeige, Störungen, Dienste, Sensoren, ...)
+ *   - ab Display-Firmware 3.35 zusätzlich WebSocket wie beim Panel: Datenpunkte der Dienste und Taster
+ *     (ids/vals/set), Datenpunkt-Suche aus der Web-Oberfläche (objq), "poke" = Zustand gleich abholen
+ *
+ * Für alle gemeinsam: Matrix-Regen (UDP, lib/matrix.js), Suche per mDNS.
  */
 
 const utils = require('@iobroker/adapter-core');
@@ -16,8 +23,12 @@ const { Panel } = require('./lib/panel');
 const { discover, makeResolver } = require('./lib/mdns');
 const { toPanel, fromPanel, safeId } = require('./lib/convert');
 const { MatrixSync, cleanParams } = require('./lib/matrix');
+const { SdDevice } = require('./lib/statusdisplay');
 
 const SLEEP = { 0: 'an', 1: 'gedimmt', 2: 'aus' };
+const TYPES = { wandpanel: 'Wandpanel', statusdisplay: 'Statusdisplay' };
+/** Datenpunkt-Zuordnungen des alten Adapters statusdisplay: Modus -> iob_mode der Firmware */
+const OLD_MODES = ['auto', 'value', 'text', 'status', 'invert'];
 
 /**
  * @param {ioBroker.CommonType} type Typ
@@ -31,26 +42,42 @@ function st(type, role, name, extra) {
 }
 const button = name => st('boolean', 'button', name, { read: false, write: true });
 
-/** Datenpunkte je Panel (relativ zu <instanz>.<seriennummer>) */
-const PANEL_OBJECTS = {
+/** Grundgerüst jedes Geräts (relativ zu <instanz>.<seriennummer>) */
+const BASE_OBJECTS = {
     info: { type: 'channel', common: { name: 'Information' }, native: {} },
     'info.connected': st('boolean', 'indicator.reachable', 'Verbunden', { def: false }),
-    'info.name': st('string', 'info.name', 'Name des Panels'),
+    'info.type': st('string', 'text', 'Gerätetyp', { states: TYPES }),
+    'info.name': st('string', 'info.name', 'Name des Geräts'),
     'info.host': st('string', 'info.address', 'Eingetragene Adresse'),
     'info.ip': st('string', 'info.ip', 'IP-Adresse'),
     'info.serial': st('string', 'info.serial', 'Seriennummer'),
     'info.version': st('string', 'info.firmware', 'Firmware-Version'),
+    'info.board': st('string', 'text', 'Board'),
     'info.rssi': st('number', 'value.rssi', 'WLAN-Signal', { unit: 'dBm' }),
     'info.uptime': st('number', 'value.interval', 'Laufzeit seit Start', { unit: 's' }),
-    'info.temperature': st('number', 'value.temperature', 'Chip-Temperatur', { unit: '°C' }),
     'info.heapFree': st('number', 'value', 'Freier interner Speicher', { unit: 'kB' }),
+    'info.updateAvailable': st('boolean', 'indicator.maintenance', 'Neue Firmware auf GitHub'),
+    'info.latestVersion': st('string', 'text', 'Neueste Firmware auf GitHub'),
+    'info.lastError': st('string', 'text', 'Letzter Fehler'),
+    'info.datapoints': st('number', 'value', 'Abonnierte Datenpunkte'),
+    control: { type: 'channel', common: { name: 'Steuerung' }, native: {} },
+    'control.brightness': st('number', 'level.dimmer', 'Helligkeit', {
+        write: true,
+        min: 0,
+        max: 100,
+        unit: '%',
+    }),
+    'control.restart': button('Neu starten'),
+    'control.updateCheck': button('Auf neue Firmware prüfen'),
+    'control.updateInstall': button('Neue Firmware aus GitHub installieren'),
+};
+
+/** zusätzlich beim Wandpanel */
+const PANEL_OBJECTS = {
+    'info.temperature': st('number', 'value.temperature', 'Chip-Temperatur', { unit: '°C' }),
     'info.psramFree': st('number', 'value', 'Freier PSRAM', { unit: 'kB' }),
     'info.sd': st('boolean', 'indicator', 'SD-Karte eingebunden'),
     'info.sdFree': st('number', 'value', 'Freier Platz auf der SD-Karte', { unit: 'MB' }),
-    'info.updateAvailable': st('boolean', 'indicator.maintenance', 'Neue Firmware auf GitHub'),
-    'info.latestVersion': st('string', 'text', 'Neueste Firmware auf GitHub'),
-    'info.datapoints': st('number', 'value', 'Abonnierte Datenpunkte'),
-    control: { type: 'channel', common: { name: 'Steuerung' }, native: {} },
     'control.page': st('number', 'level', 'Angezeigte Seite (0 = erste)', { write: true, min: 0 }),
     'control.pageName': st('string', 'text', 'Name der angezeigten Seite'),
     'control.screen': st('boolean', 'switch', 'Bildschirm an', { write: true }),
@@ -66,9 +93,6 @@ const PANEL_OBJECTS = {
     'control.palm': st('boolean', 'indicator', 'Patsch-Geste (flache Hand), 1 s lang true', { def: false }),
     'info.lastPalm': st('number', 'date', 'Zuletzt gepatscht'),
     'control.toast': st('string', 'text', 'Meldung auf dem Panel anzeigen', { write: true, def: '' }),
-    'control.restart': button('Panel neu starten'),
-    'control.updateCheck': button('Auf neue Firmware prüfen'),
-    'control.updateInstall': button('Neue Firmware aus GitHub installieren'),
 };
 
 /** Matrix-Regen (Kanal matrix, für alle Geräte gemeinsam) */
@@ -86,6 +110,11 @@ const MATRIX_OBJECTS = {
     'matrix.density': st('number', 'level', 'Dichte', { write: true, unit: '%', min: 1, max: 100, def: 60 }),
     'matrix.color': st('string', 'level.color.rgb', 'Grundfarbe', { write: true, def: '#00ff41' }),
     'matrix.text': st('string', 'text', 'Text im Regen (höchstens 32 Byte)', { write: true, def: '' }),
+    'matrix.group': st('string', 'text', 'Gruppe für den nächsten Start', {
+        write: true,
+        def: '*',
+        desc: '* = alle Geräte, sonst z. B. rack (nur Statusdisplays im Verbund)',
+    }),
     'matrix.source': st('string', 'text', 'Wer den letzten Durchlauf gestartet hat'),
     'matrix.devices': st('string', 'json', 'Teilnehmer im Netz (aus hello)'),
 };
@@ -94,9 +123,9 @@ class Esp324848s040 extends utils.Adapter {
     /** @param {Partial<utils.AdapterOptions>} [options] Optionen */
     constructor(options = {}) {
         super({ ...options, name: 'esp32-4848s040' });
-        /** @type {Array<{row: any, panel: Panel, serial: string, objectsDone: boolean, ids: Set<string>, titles: string[], relays: number, pollTimer: NodeJS.Timeout|null, palmTimer?: NodeJS.Timeout|null, lastErr: string}>} */
+        /** @type {any[]} Kontext je Gerät (Zeile der Tabelle) */
         this.ctx = [];
-        /** @type {Map<string, Set<any>>} ioBroker-ID -> Panels, die sie brauchen */
+        /** @type {Map<string, Set<any>>} ioBroker-ID -> Geräte, die sie brauchen */
         this.subs = new Map();
         /** @type {Map<string, {common: any, t: number}>} */
         this.objCache = new Map();
@@ -107,6 +136,7 @@ class Esp324848s040 extends utils.Adapter {
         this.mx = null;
         /** @type {{id: string, timer: NodeJS.Timeout|null}} laufender Durchlauf */
         this.mxRun = { id: '', timer: null };
+        this.stopped = false;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('message', this.onMessage.bind(this));
@@ -122,21 +152,26 @@ class Esp324848s040 extends utils.Adapter {
         const rows = all.filter(r => r && r.enabled !== false && String(r.host || '').trim());
         if (!rows.length) {
             this.log.warn(
-                'Noch kein Panel eingetragen – in den Einstellungen der Instanz die Adresse eintragen oder suchen lassen.',
+                'Noch kein Gerät eingetragen – in den Einstellungen der Instanz die Adresse eintragen oder suchen lassen.',
             );
             return;
         }
         await this.subscribeStatesAsync('*');
         for (const row of rows) {
+            // Zeilen ohne Typ stammen von vor 0.4.0: da gab es nur Wandpanels
+            const type = TYPES[row.type] ? row.type : row.type === undefined ? 'wandpanel' : 'auto';
             const panel = new Panel({
                 host: row.host,
                 apiKey: row.apiKey || cfg.apiKey || '',
+                user: row.user || '',
+                pass: row.password || '',
                 timeout: Number(cfg.timeout) || 5,
                 resolve: this.resolver,
                 wsPort: Number(row.wsPort) || 81, // nur für Tests, nicht in der Oberfläche
             });
             const c = {
                 row,
+                type,
                 panel,
                 serial: '',
                 objectsDone: false,
@@ -145,32 +180,96 @@ class Esp324848s040 extends utils.Adapter {
                 relays: 0,
                 pollTimer: null,
                 lastErr: '',
+                /** @type {SdDevice|null} */
+                sd: null,
+                online: false, // Statusdisplay: per REST erreichbar
+                failStreak: 0,
+                polling: false,
+                pollAgain: false,
+                wsWarned: false,
+                label: () => row.name || (panel.info && panel.info.name) || row.host,
             };
             this.ctx.push(c);
             this.wire(c);
-            panel.start();
+            this.startDevice(c);
         }
     }
 
     /**
-     * Ereignisse eines Panels verdrahten
+     * Gerät starten: Wandpanel per WebSocket, Statusdisplay per REST (WebSocket folgt), sonst erst Typ erkennen
+     *
+     * @param {any} c Kontext
+     */
+    startDevice(c) {
+        if (this.stopped) {
+            return;
+        }
+        if (c.type === 'wandpanel') {
+            c.panel.start();
+        } else if (c.type === 'statusdisplay') {
+            c.sd = c.sd || new SdDevice(this, c);
+            this.sdPoll(c).catch(() => undefined);
+        } else {
+            this.detect(c).catch(() => undefined);
+        }
+    }
+
+    /**
+     * Gerätetyp aus /api/status lesen (Zeile mit Typ "automatisch")
+     *
+     * @param {any} c Kontext
+     */
+    async detect(c) {
+        try {
+            const s = await c.panel.rest('/api/status');
+            const dev = s && s.device;
+            if (!TYPES[dev]) {
+                throw new Error('Antwort ist weder von einem Wandpanel noch von einem Statusdisplay');
+            }
+            c.type = dev;
+            this.log.info(`${c.row.host}: erkannt als ${TYPES[dev]}`);
+            this.startDevice(c);
+        } catch (e) {
+            if (e.message !== c.lastErr) {
+                c.lastErr = e.message;
+                this.log.warn(`${c.row.host}: Gerät nicht erreichbar (${e.message}) – neuer Versuch alle 30 s`);
+            }
+            if (!this.stopped) {
+                c.pollTimer = setTimeout(() => this.detect(c).catch(() => undefined), 30000);
+            }
+        }
+    }
+
+    /**
+     * Ereignisse eines Geräts verdrahten
      *
      * @param {any} c Kontext
      */
     wire(c) {
         const p = c.panel;
-        const label = () => c.row.name || (p.info && p.info.name) || c.row.host;
+        const label = c.label;
         p.on('info', async m => {
             try {
+                if (c.type === 'statusdisplay') {
+                    // Statusdisplay: Objekte und Zustand kommen per REST, hier nur Datenpunkte und WebSocket
+                    c.wsWarned = false;
+                    c.lastErr = '';
+                    this.log.info(`${label()}: WebSocket verbunden (${(m.ids || []).length} Datenpunkte)`);
+                    if (c.serial) {
+                        await this.setStateAsync(`${c.serial}.info.websocket`, true, true);
+                    }
+                    await this.updateIds(c, m.ids || []);
+                    return;
+                }
                 const serial = safeId(m.serial || c.row.host);
                 if (this.ctx.some(o => o !== c && o.serial === serial)) {
-                    this.log.warn(`${c.row.host}: Panel ${serial} ist mehrfach eingetragen – nur einmal eintragen`);
+                    this.log.warn(`${c.row.host}: Gerät ${serial} ist mehrfach eingetragen – nur einmal eintragen`);
                 }
                 c.lastErr = '';
                 if (c.serial !== serial) {
                     c.objectsDone = false;
                 }
-                await this.ensureObjects(c, m, serial);
+                await this.ensureDevice(c, serial, m.name || `Wandpanel ${m.serial || ''}`);
                 c.serial = serial; // erst jetzt: Zustandsmeldungen brauchen die Objekte
                 this.log.info(
                     `${label()} verbunden (${c.row.host}, Firmware ${m.version}, ${(m.ids || []).length} Datenpunkte)`,
@@ -182,6 +281,7 @@ class Esp324848s040 extends utils.Adapter {
                 await this.setStateAsync(`${pre}info.ip`, p.addr.replace(/:\d+$/, ''), true);
                 await this.setStateAsync(`${pre}info.serial`, String(m.serial || ''), true);
                 await this.setStateAsync(`${pre}info.version`, String(m.version || ''), true);
+                await this.setStateAsync(`${pre}info.board`, 'ESP32-4848S040', true);
                 await this.setTitles(c, m.titles);
                 await this.setPage(c, Number(m.page) || 0);
                 await this.updateIds(c, m.ids || []);
@@ -194,10 +294,13 @@ class Esp324848s040 extends utils.Adapter {
         p.on('ids', async m => {
             await this.setTitles(c, m.titles);
             await this.updateIds(c, m.ids || []);
-            this.log.debug(`${label()}: Layout geändert, ${(m.ids || []).length} Datenpunkte`);
+            this.log.debug(`${label()}: Datenpunkte geändert, jetzt ${(m.ids || []).length}`);
         });
         p.on('set', (id, val) =>
-            this.panelSet(c, id, val).catch(e => this.log.warn(`${label()}: ${id} – ${e.message}`)),
+            this.panelSet(c, id, val).catch(e => {
+                this.log.warn(`${label()}: ${id} – ${e.message}`);
+                this.setLastError(c, `${id}: ${e.message}`);
+            }),
         );
         p.on('page', page => this.setPage(c, page).catch(() => undefined));
         p.on('palm', () => this.palm(c).catch(e => this.log.debug(`Patschen: ${e.message}`)));
@@ -205,7 +308,15 @@ class Esp324848s040 extends utils.Adapter {
             this.objQuery(c, m).catch(e => p.send({ t: 'objr', to: m.to, req: m.req, error: e.message })),
         );
         p.on('status', s => this.applyStatus(c, s).catch(e => this.log.debug(`Zustand: ${e.message}`)));
+        p.on('poke', () => this.sdPollSoon(c, 150));
         p.on('disconnected', async () => {
+            if (c.type === 'statusdisplay') {
+                this.log.info(`${label()}: WebSocket getrennt – verbinde neu`);
+                if (c.serial) {
+                    await this.setStateAsync(`${c.serial}.info.websocket`, false, true).catch(() => undefined);
+                }
+                return;
+            }
             this.log.info(`${label()} getrennt – verbinde neu`);
             if (c.pollTimer) {
                 clearTimeout(c.pollTimer);
@@ -218,37 +329,207 @@ class Esp324848s040 extends utils.Adapter {
         });
         p.on('error', e => {
             const msg = e && e.message ? e.message : String(e);
+            if (c.type === 'statusdisplay') {
+                // ältere Display-Firmware hat keinen WebSocket: einmal erklären, dann leise
+                if (!c.wsWarned) {
+                    c.wsWarned = true;
+                    this.log.info(
+                        `${label()}: kein WebSocket (${msg}) – Datenpunkte für Dienste/Taster und die Suche gehen erst ab Display-Firmware 3.35; Werte und Befehle laufen weiter über REST`,
+                    );
+                }
+                return;
+            }
             // gleiche Meldung nicht bei jedem Neuversuch wiederholen
             if (msg !== c.lastErr) {
                 c.lastErr = msg;
                 this.log.warn(`${label()} (${c.row.host}): ${msg}`);
+                this.setLastError(c, msg);
             }
         });
     }
 
     /**
-     * Objekte eines Panels anlegen
+     * @param {any} c Kontext
+     * @param {string} msg Fehlertext
+     */
+    setLastError(c, msg) {
+        if (c.serial) {
+            this.setStateAsync(`${c.serial}.info.lastError`, msg, true).catch(() => undefined);
+        }
+    }
+
+    /**
+     * Geräteobjekt und Datenpunkte anlegen
      *
      * @param {any} c Kontext
-     * @param {any} m info-Nachricht
      * @param {string} pre Seriennummer (Objekt-Präfix)
+     * @param {string} name Name aus dem Gerät
      */
-    async ensureObjects(c, m, pre) {
+    async ensureDevice(c, pre, name) {
         await this.extendObjectAsync(pre, {
             type: 'device',
             common: {
-                name: c.row.name || m.name || `Wandpanel ${m.serial || ''}`,
+                name: c.row.name || name,
                 statusStates: { onlineId: `${this.namespace}.${pre}.info.connected` },
             },
-            native: { host: c.row.host },
+            native: { host: c.row.host, type: c.type },
         });
         if (c.objectsDone) {
             return;
         }
-        for (const [id, obj] of Object.entries(PANEL_OBJECTS)) {
+        const extra = c.type === 'wandpanel' ? PANEL_OBJECTS : {};
+        for (const [id, obj] of Object.entries({ ...BASE_OBJECTS, ...extra })) {
             await this.extendObjectAsync(`${pre}.${id}`, /** @type {any} */ (obj));
         }
+        await this.setStateAsync(`${pre}.info.type`, c.type, true);
         c.objectsDone = true;
+    }
+
+    // ---------------- Statusdisplay: REST-Abfrage ----------------
+
+    /**
+     * Status holen und verteilen; plant sich selbst neu ein
+     *
+     * @param {any} c Kontext
+     * @param {number} [delayNext] Wartezeit bis zur nächsten Abfrage (ms)
+     */
+    async sdPoll(c, delayNext) {
+        if (this.stopped) {
+            return;
+        }
+        if (c.pollTimer) {
+            clearTimeout(c.pollTimer);
+            c.pollTimer = null;
+        }
+        if (c.polling) {
+            c.pollAgain = true;
+            return;
+        }
+        c.polling = true;
+        try {
+            const s = await c.panel.rest('/api/status');
+            if (!s || typeof s !== 'object' || s.device !== 'statusdisplay') {
+                throw new Error('Antwort ist nicht von einem Statusdisplay (Firmware ab 3.16 nötig)');
+            }
+            await this.sdApply(c, s);
+            await this.sdOnline(c, true);
+        } catch (e) {
+            await this.sdOnline(c, false, e);
+        } finally {
+            c.polling = false;
+        }
+        if (this.stopped) {
+            return;
+        }
+        if (c.pollAgain) {
+            c.pollAgain = false;
+            delayNext = 200;
+        }
+        const base = Math.max(2, Number(this.config.sdInterval) || 10) * 1000;
+        // bei Ausfall langsamer werden (bis 60 s), damit das Log ruhig bleibt
+        const wait =
+            delayNext !== undefined
+                ? delayNext
+                : c.failStreak
+                  ? Math.min(60000, base * Math.min(c.failStreak, 6))
+                  : base;
+        c.pollTimer = setTimeout(() => {
+            c.pollTimer = null;
+            this.sdPoll(c).catch(() => undefined);
+        }, wait);
+    }
+
+    /**
+     * Nächste Abfrage vorziehen
+     *
+     * @param {any} c Kontext
+     * @param {number} ms Wartezeit
+     */
+    sdPollSoon(c, ms) {
+        if (this.stopped || c.type !== 'statusdisplay') {
+            return;
+        }
+        if (c.polling) {
+            c.pollAgain = true;
+            return;
+        }
+        if (c.pollTimer) {
+            clearTimeout(c.pollTimer);
+        }
+        c.pollTimer = setTimeout(() => {
+            c.pollTimer = null;
+            this.sdPoll(c).catch(() => undefined);
+        }, ms);
+    }
+
+    /**
+     * Status eines Statusdisplays: Grundgerüst hier, der Rest in SdDevice
+     *
+     * @param {any} c Kontext
+     * @param {any} s /api/status
+     */
+    async sdApply(c, s) {
+        const serial = safeId(s.serial || c.row.host);
+        if (c.serial !== serial) {
+            if (this.ctx.some(o => o !== c && o.serial === serial)) {
+                this.log.warn(`${c.row.host}: Gerät ${serial} ist mehrfach eingetragen – nur einmal eintragen`);
+            }
+            c.objectsDone = false;
+            c.sd.objectsDone = false;
+            c.sd.known.clear();
+            await this.ensureDevice(c, serial, s.host || `Statusdisplay ${s.serial || ''}`);
+            c.serial = serial;
+            await c.sd.ensureObjects();
+            await this.setStateAsync(`${serial}.info.websocket`, false, true);
+            await this.setStateAsync(`${serial}.info.datapoints`, c.ids.size, true);
+            if (s.role !== 'slave') {
+                c.panel.start(); // WebSocket ab Firmware 3.35 (Slaves haben keinen)
+            }
+        }
+        const set = (id, v) =>
+            v === undefined || v === null ? undefined : this.setStateChangedAsync(`${serial}.${id}`, v, true);
+        await set('info.name', s.host);
+        await set('info.host', c.row.host);
+        await set('info.ip', s.ip);
+        await set('info.serial', String(s.serial || ''));
+        await set('info.version', s.version);
+        await set('info.board', s.board);
+        await set('info.rssi', s.rssi);
+        await set('info.uptime', s.uptime);
+        await set('info.heapFree', typeof s.heap === 'number' ? Math.round(s.heap / 1024) : undefined);
+        await set('info.updateAvailable', !!s.fw_latest);
+        await set('info.latestVersion', s.fw_latest || '');
+        await c.sd.apply(s);
+    }
+
+    /**
+     * @param {any} c Kontext
+     * @param {boolean} ok erreichbar
+     * @param {any} [err] Fehler
+     */
+    async sdOnline(c, ok, err) {
+        if (ok) {
+            if (!c.online) {
+                const v = c.sd && c.sd.last ? c.sd.last.version : '?';
+                this.log.info(`${c.label()} verbunden (${c.row.host}, Statusdisplay, Firmware ${v})`);
+            }
+            c.failStreak = 0;
+            c.online = true;
+            c.lastErr = '';
+        } else {
+            c.failStreak++;
+            const msg = err && err.message ? err.message : String(err);
+            if (c.online || msg !== c.lastErr) {
+                this.log.warn(`${c.label()} (${c.row.host}): ${msg}`);
+            }
+            c.lastErr = msg;
+            c.online = false;
+            this.setLastError(c, msg);
+        }
+        if (c.serial) {
+            await this.setStateChangedAsync(`${c.serial}.info.connected`, c.online, true);
+        }
+        await this.updateConnection();
     }
 
     /**
@@ -400,10 +681,12 @@ class Esp324848s040 extends utils.Adapter {
                 (!m.write || d.write),
         );
         const list = [];
+        // Statusdisplay hat wenig RAM und schickt "max" mit
+        const limit = Math.max(2000, Math.min(11000, Number(m.max) || 11000));
         let size = 400,
             more = false;
         for (const d of hits) {
-            if (list.length >= 60 || size > 11000) {
+            if (list.length >= 60 || size > limit) {
                 more = true;
                 break;
             }
@@ -535,7 +818,8 @@ class Esp324848s040 extends utils.Adapter {
     }
 
     async updateConnection() {
-        const all = this.ctx.length > 0 && this.ctx.every(c => c.panel.connected);
+        const all =
+            this.ctx.length > 0 && this.ctx.every(c => (c.type === 'statusdisplay' ? c.online : c.panel.connected));
         await this.setStateChangedAsync('info.connection', all, true);
     }
 
@@ -650,7 +934,14 @@ class Esp324848s040 extends utils.Adapter {
             return;
         }
         if (id.startsWith(`${this.namespace}.`) && !state.ack) {
-            this.command(id.slice(this.namespace.length + 1), state).catch(e => this.log.warn(`${id}: ${e.message}`));
+            const rel = id.slice(this.namespace.length + 1);
+            this.command(rel, state).catch(e => {
+                this.log.warn(`${id}: ${e.message}`);
+                const c = this.ctx.find(x => x.serial && rel.startsWith(`${x.serial}.`));
+                if (c) {
+                    this.setLastError(c, `${rel.slice(c.serial.length + 1)}: ${e.message}`);
+                }
+            });
         }
         const set = this.subs.get(id);
         if (!set) {
@@ -677,6 +968,10 @@ class Esp324848s040 extends utils.Adapter {
             key = rel.slice(dot + 1);
         const c = this.ctx.find(x => x.serial === serial);
         if (!c) {
+            return;
+        }
+        if (c.type === 'statusdisplay') {
+            await this.sdCommand(c, rel, key, state);
             return;
         }
         const p = c.panel;
@@ -737,6 +1032,33 @@ class Esp324848s040 extends utils.Adapter {
                 }
             }
         }
+    }
+
+    /**
+     * Befehl an ein Statusdisplay; bestätigt wird erst, wenn das Display ihn angenommen hat
+     *
+     * @param {any} c Kontext
+     * @param {string} rel ID ohne Namensraum
+     * @param {string} key ID relativ zum Gerät
+     * @param {ioBroker.State} state Zustand
+     */
+    async sdCommand(c, rel, key, state) {
+        if (key === 'control.refresh') {
+            await this.sdPoll(c);
+            await this.setStateAsync(rel, true, true);
+            return;
+        }
+        try {
+            const ackVal = await c.sd.command(key, state.val);
+            if (ackVal !== undefined) {
+                await this.setStateAsync(rel, { val: ackVal, ack: true });
+            }
+        } catch (e) {
+            this.log.warn(`${c.label()}: ${key} = ${JSON.stringify(state.val)}: ${e.message}`);
+            this.setLastError(c, `${key}: ${e.message}`);
+        }
+        // Anzeige gleich wieder abholen, damit die Datenpunkte stimmen
+        this.sdPollSoon(c, 300);
     }
 
     // ---------------- Matrix-Regen ----------------
@@ -846,6 +1168,7 @@ class Esp324848s040 extends utils.Adapter {
                         dens: await g('density', 60),
                         col: await g('color', '#00ff41'),
                         txt: await g('text', ''),
+                        grp: await g('group', '*'),
                     }),
                 );
                 this.log.info(`Matrix-Regen gestartet (${o.dur ? `${o.dur} s` : 'bis Stopp'})`);
@@ -856,10 +1179,10 @@ class Esp324848s040 extends utils.Adapter {
             }
             return;
         }
-        if (!['duration', 'speed', 'density', 'color', 'text'].includes(key)) {
+        if (!['duration', 'speed', 'density', 'color', 'text', 'group'].includes(key)) {
             return;
         }
-        const map = { duration: 'dur', speed: 'spd', density: 'dens', color: 'col', text: 'txt' };
+        const map = { duration: 'dur', speed: 'spd', density: 'dens', color: 'col', text: 'txt', group: 'grp' };
         const p = cleanParams({ [map[key]]: state.val });
         await this.setStateAsync(`matrix.${key}`, p[map[key]], true);
     }
@@ -880,11 +1203,11 @@ class Esp324848s040 extends utils.Adapter {
                 reply(
                     list.map(p => ({
                         value: p.ip || `${p.host}.local`,
-                        label: `${p.name} – ${p.ip || p.host}${p.version ? ` (Firmware ${p.version})` : ''}`,
+                        label: `${TYPES[p.device] || p.device} ${p.name} – ${p.ip || p.host}${p.version ? ` (Firmware ${p.version})` : ''}`,
                     })),
                 );
             } else if (obj.command === 'discoverAdd') {
-                // gefundene Panels an die Tabelle anhängen (useNative in jsonConfig)
+                // gefundene Geräte an die Tabelle anhängen (useNative in jsonConfig)
                 const m = /** @type {any} */ (obj.message) || {};
                 const rows = Array.isArray(m.panels) ? m.panels : [];
                 const known = new Set(
@@ -900,14 +1223,22 @@ class Esp324848s040 extends utils.Adapter {
                     if (known.has(p.ip) || known.has(p.host)) {
                         continue;
                     }
-                    rows.push({ enabled: true, name: p.name || '', host: p.ip || `${p.host}.local`, apiKey: '' });
-                    added.push(`${p.name} (${p.ip || p.host})`);
+                    rows.push({
+                        enabled: true,
+                        type: p.device,
+                        name: p.device === 'wandpanel' ? p.name || '' : '',
+                        host: p.ip || `${p.host}.local`,
+                        apiKey: '',
+                        user: '',
+                        password: '',
+                    });
+                    added.push(`${TYPES[p.device]} ${p.name} (${p.ip || p.host})`);
                 }
                 const text = !list.length
-                    ? 'Kein Panel gefunden. mDNS funktioniert nicht in jedem Netz (z. B. Docker ohne Host-Netz) – dann die IP-Adresse eintragen.'
+                    ? 'Kein Gerät gefunden. mDNS funktioniert nicht in jedem Netz (z. B. Docker ohne Host-Netz) – dann die IP-Adresse eintragen.'
                     : added.length
                       ? `Hinzugefügt: ${added.join(', ')} – jetzt speichern.`
-                      : `${list.length} Panel(s) gefunden, alle schon eingetragen.`;
+                      : `${list.length} Gerät(e) gefunden, alle schon eingetragen.`;
                 reply(added.length ? { native: { panels: rows }, result: text } : { result: text });
             } else if (obj.command === 'test') {
                 const m = /** @type {any} */ (obj.message) || {};
@@ -919,11 +1250,26 @@ class Esp324848s040 extends utils.Adapter {
                 const p = new Panel({
                     host,
                     apiKey: m.apiKey || this.config.apiKey || '',
+                    user: m.user || '',
+                    pass: m.password || '',
                     timeout: 5,
                     resolve: this.resolver,
                 });
                 const s = await p.rest('/api/status');
-                reply({ result: `Verbindung OK: ${s.name} (Firmware ${s.version}, ${s.ip})` });
+                if (s && s.device === 'statusdisplay') {
+                    reply({
+                        result: `Verbindung OK: ${s.host} (Statusdisplay, Firmware ${s.version}, ${s.ip}, ${s.role})${
+                            /^3\.(3[5-9]|[4-9]\d)|^[4-9]\./.test(String(s.version))
+                                ? ''
+                                : ' – für Datenpunkte am Display ist Firmware 3.35 nötig'
+                        }`,
+                    });
+                } else {
+                    reply({ result: `Verbindung OK: ${s.name} (Wandpanel, Firmware ${s.version}, ${s.ip})` });
+                }
+            } else if (obj.command === 'importStatusdisplay') {
+                const m = /** @type {any} */ (obj.message) || {};
+                reply(await this.importStatusdisplay(Array.isArray(m.panels) ? m.panels : []));
             } else {
                 reply({ error: 'unbekannter Befehl' });
             }
@@ -932,8 +1278,121 @@ class Esp324848s040 extends utils.Adapter {
         }
     }
 
+    /**
+     * Einstellungen des alten Adapters statusdisplay übernehmen: Display als Zeile in die Tabelle,
+     * die Tabelle "Werte senden" als Datenpunkte direkt in die Dienste des Displays (Firmware ab 3.35).
+     *
+     * @param {any[]} rows aktuelle Tabelle aus der Admin-Oberfläche
+     * @returns {Promise<any>} Antwort für sendTo (native + result)
+     */
+    async importStatusdisplay(rows) {
+        const insts = await this.getForeignObjectsAsync('system.adapter.statusdisplay.*', 'instance');
+        const list = Object.values(insts || {}).filter(o => o && o.native);
+        if (!list.length) {
+            return { error: 'Keine Instanz des Adapters statusdisplay gefunden.' };
+        }
+        const notes = [];
+        let added = 0;
+        for (const inst of list) {
+            const n = /** @type {any} */ (inst.native);
+            const name = inst._id.replace('system.adapter.', '');
+            const host = String(n.host || '').trim();
+            if (!host) {
+                notes.push(`${name}: keine Adresse eingetragen`);
+                continue;
+            }
+            // Schlüssel/Passwort: der alte Adapter gibt sie nicht heraus (protectedNative) – dann aus der Zeile hier
+            const dec = v => {
+                try {
+                    return v ? this.decrypt(String(v)) : '';
+                } catch {
+                    return '';
+                }
+            };
+            const h = host.toLowerCase().replace(/\.local$/, '');
+            let row = rows.find(
+                r =>
+                    String(r.host || '')
+                        .toLowerCase()
+                        .replace(/\.local$/, '') === h,
+            );
+            if (!row) {
+                row = {
+                    enabled: true,
+                    type: 'statusdisplay',
+                    name: '',
+                    host,
+                    apiKey: dec(n.apiKey),
+                    user: String(n.user || ''),
+                    password: dec(n.password),
+                };
+                rows.push(row);
+                added++;
+            }
+            const apiKey = row.apiKey || this.config.apiKey || '';
+            const user = row.user || '';
+            const password = row.password || '';
+            // Werte senden -> Dienste am Display
+            const map = (Array.isArray(n.services) ? n.services : []).filter(
+                r => r && r.enabled !== false && r.state && r.service,
+            );
+            if (!map.length) {
+                notes.push(`${name}: ${host} übernommen`);
+                continue;
+            }
+            const p = new Panel({ host, apiKey, user, pass: password, timeout: 5, resolve: this.resolver });
+            try {
+                const s = await p.rest('/api/status');
+                if (!s || s.device !== 'statusdisplay') {
+                    throw new Error('Antwort ist nicht von einem Statusdisplay');
+                }
+                if (!/^3\.(3[5-9]|[4-9]\d)|^[4-9]\./.test(String(s.version))) {
+                    throw new Error(
+                        `Firmware ${s.version} – Datenpunkte an Diensten gehen erst ab 3.35, bitte erst updaten`,
+                    );
+                }
+                const cfg = await p.rest('/api/services');
+                const svc = Array.isArray(cfg.services) ? cfg.services : [];
+                const done = [],
+                    missing = [];
+                for (const r of map) {
+                    const sv = svc.find(x => x.key === r.service);
+                    if (!sv) {
+                        missing.push(r.service);
+                        continue;
+                    }
+                    sv.iob = String(r.state).trim();
+                    sv.iob_mode = OLD_MODES.includes(r.mode) ? r.mode : 'auto';
+                    delete sv.src;
+                    done.push(`${r.service} ← ${sv.iob}`);
+                }
+                if (done.length) {
+                    await p.rest('/api/services', {
+                        services: svc,
+                        pages: cfg.pages,
+                        page_sec: cfg.page_sec,
+                        page_titles: cfg.page_titles,
+                        separator: cfg.separator,
+                        align: cfg.align,
+                    });
+                }
+                notes.push(
+                    `${name}: ${done.length} Zuordnung(en) ins Display geschrieben${missing.length ? `, Dienst(e) fehlen am Display: ${missing.join(', ')}` : ''}`,
+                );
+            } catch (e) {
+                const auth = /Anmeldung/.test(e.message)
+                    ? ' – API-Schlüssel oder Benutzer/Passwort in der Zeile eintragen, speichern und nochmal übernehmen'
+                    : '';
+                notes.push(`${name}: ${host} übernommen, „Werte senden“ nicht: ${e.message}${auth}`);
+            }
+        }
+        const text = `${notes.join(' · ')}${added ? ' – jetzt speichern.' : ''}`;
+        return added ? { native: { panels: rows }, result: text } : { result: text };
+    }
+
     /** @param {() => void} callback fertig */
     onUnload(callback) {
+        this.stopped = true;
         try {
             if (this.mxRun.timer) {
                 clearTimeout(this.mxRun.timer);
