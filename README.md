@@ -258,6 +258,10 @@ REST (Port 80) nutzt der Adapter beim Panel nur für Systemwerte, Helligkeit, Re
 
 ## Changelog
 
+### 0.5.3 (2026-12-18)
+
+- „Update verfügbar“ stimmt jetzt sofort nach dem Verbinden und nach einem Update des Panels. Bisher blieb der Datenpunkt nach einem Neustart des Adapters manchmal bis zu 6 Stunden leer oder veraltet
+
 ### 0.5.2 (2026-12-18)
 
 - Hintergrundbilder im Designer des Panels aus den Bildern in ioBroker wählen, für alle oder einzelne Seiten (Panel-Firmware 0.19.1)

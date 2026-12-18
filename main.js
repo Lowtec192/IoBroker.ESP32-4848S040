@@ -828,7 +828,7 @@ class Esp324848s040 extends utils.Adapter {
                     await set('info.sdFree', s.sd.mounted ? Math.round((s.sd.total - s.sd.used) / 1048576) : 0);
                 }
                 // weiß der Adapter selbst Bescheid (Release auf GitHub), gilt seine Auskunft
-                if (s.ota && !(this.store && this.store.fw && this.store.fw.assets[c.board])) {
+                if (!(this.store && (await this.store.writeFirmwareState(c))) && s.ota) {
                     await set('info.updateAvailable', !!s.ota.available);
                     if (s.ota.latest) {
                         await set('info.latestVersion', s.ota.latest);

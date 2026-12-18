@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.5.2",
+        "version": "0.5.3",
         "news": {
+            "0.5.3": {
+                "en": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
+                "de": "„Update verfügbar“ stimmt jetzt sofort nach dem Verbinden und nach einem Update des Panels, nicht erst nach der nächsten Prüfung",
+                "ru": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
+                "pt": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
+                "nl": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
+                "fr": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
+                "it": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
+                "es": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
+                "pl": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
+                "uk": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
+                "zh-cn": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check"
+            },
             "0.5.2": {
                 "en": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
                 "de": "Hintergrundbilder im Designer des Panels aus ioBroker wählen (Panel-Firmware 0.19.1)",
