@@ -564,8 +564,8 @@ tests.integration(path.join(__dirname, '..'), {
             it('Speicher: Firmware aus dem Release, vom Adapter geliefert', async function () {
                 this.timeout(20000);
                 await until(async () => panda.offer && panda.offer.fw && panda.offer.fw.version === '0.20.0');
-                expect(await get('beef01.info.updateAvailable')).to.equal(true);
-                expect(await get('beef01.info.latestVersion')).to.equal('0.20.0');
+                await until(async () => (await get('beef01.info.updateAvailable')) === true);   // wird nach dem Angebot geschrieben
+                await until(async () => (await get('beef01.info.latestVersion')) === '0.20.0');
                 panda.emit({ t: 'fwq' });
                 await until(async () => panda.updates.length === 1);
                 expect(panda.updates[0].name).to.equal('PandaTouch-0.20.0.bin');
