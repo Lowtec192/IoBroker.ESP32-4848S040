@@ -3,6 +3,7 @@
 /**
  * Nachbildung eines Wandpanels (Firmware 0.6.1) für Tests:
  * REST auf einem freien Port, WebSocket auf einem zweiten.
+ * Mit opts.store wie Firmware 0.19.0: Sicherung, Verläufe, Diashow, Firmware und Ereignisse über den Adapter.
  */
 const http = require('node:http');
 const { WebSocketServer } = require('ws');
@@ -24,6 +25,19 @@ function createMockPanel(opts = {}) {
         reqNo: 0,
         rest: [],
         clients: new Set(),
+        store: !!opts.store,
+        version: opts.version || (opts.store ? '0.19.0' : '0.6.1'),
+        board: opts.board,
+        colsMax: opts.colsMax || 6,
+        fresh: !!opts.fresh,
+        layout: opts.layout || { pages: [] },
+        settings: { name: opts.name || 'Wandpanel Flur', hostname: '', brightness: 80, ssid: 'MeinNetz', pclkMHz: 15 },
+        secrets: { webPass: 'web-geheim', apiKey: opts.apiKey || '', wifiPass: 'wlan-geheim', menuPin: '1234' },
+        files: opts.files || {}, // Pfad -> {data: Buffer, t: s}
+        slides: [],
+        updates: [],
+        restarts: 0,
+        msgs: [],
         httpPort: 0,
         wsPort: 0,
     };
@@ -39,15 +53,75 @@ function createMockPanel(opts = {}) {
             res.end('{"ok":false,"error":"Anmeldung"}');
             return;
         }
-        let body = '';
-        req.on('data', d => (body += d));
-        req.on('end', () => {
-            const send = o => {
-                res.writeHead(200, { 'Content-Type': 'application/json' });
+        const chunks = [];
+        req.on('data', d => chunks.push(d));
+        req.on('end', async () => {
+            const send = (o, code = 200) => {
+                res.writeHead(code, { 'Content-Type': 'application/json' });
                 res.end(JSON.stringify(o));
             };
-            const j = body ? JSON.parse(body) : {};
+            const raw = Buffer.concat(chunks);
+            const type = String(req.headers['content-type'] || '');
+            const url = new URL(req.url, 'http://x');
+            const q = k => url.searchParams.get(k) || '';
+            if (m.store && type.startsWith('multipart/')) {
+                const form = await new Response(raw, { headers: { 'content-type': type } }).formData();
+                const f = form.get('file');
+                const data = Buffer.from(await f.arrayBuffer());
+                if (url.pathname === '/api/update') {
+                    m.updates.push({ name: f.name, data, size: Number(req.headers['x-file-size']) });
+                } else {
+                    m.files[`${q('path') === '/' ? '' : q('path')}/${f.name}`] = { data, t: Math.floor(Date.now() / 1000) };
+                }
+                return send({ ok: true });
+            }
+            if (m.store && url.pathname === '/api/slide') {
+                m.slides.push(raw);
+                return send({ ok: true });
+            }
+            const j = raw.length ? JSON.parse(raw.toString()) : {};
             m.rest.push({ method: req.method, url: req.url, body: j });
+            if (url.pathname === '/api/layout') {
+                return send(m.layout);
+            }
+            if (m.store) {
+                switch (url.pathname) {
+                    case '/api/backup/manifest': {
+                        const auth = !!m.apiKey;
+                        return send({
+                            ok: true,
+                            board: m.board || '4848s040',
+                            serial: m.serial,
+                            name: m.settings.name,
+                            version: m.version,
+                            colsMax: m.colsMax,
+                            secrets: auth,
+                            settings: auth ? { ...m.settings, ...m.secrets } : m.settings,
+                            files: Object.entries(m.files).map(([path, f]) => ({ path, size: f.data.length, t: f.t })),
+                        });
+                    }
+                    case '/api/files/get': {
+                        const f = m.files[q('path')];
+                        if (!f) {
+                            return send({ ok: false, error: 'nicht gefunden' }, 404);
+                        }
+                        res.writeHead(200);
+                        return res.end(f.data);
+                    }
+                    case '/api/files/op':
+                        delete m.files[j.path];
+                        return send({ ok: true });
+                    case '/api/settings':
+                        m.posted = j;
+                        return send({ ok: true });
+                    case '/api/restart':
+                        m.restarts++;
+                        return send({ ok: true });
+                    case '/api/picsum.jpg':
+                        res.writeHead(200);
+                        return res.end(opts.picsum);
+                }
+            }
             if (req.url === '/api/status') {
                 return send({
                     device: 'wandpanel',
@@ -89,6 +163,9 @@ function createMockPanel(opts = {}) {
         ws.on('message', data => {
             const j = JSON.parse(String(data));
             m.received.push(j);
+            if (j.t === 'store') {
+                m.offer = j;
+            }
             if (j.t === 'hello') {
                 if (m.apiKey && j.key !== m.apiKey) {
                     ws.send('{"t":"error","msg":"Schlüssel falsch"}');
@@ -96,9 +173,9 @@ function createMockPanel(opts = {}) {
                     return;
                 }
                 m.clients.add(ws);
-                ws.send(JSON.stringify({ t: 'info', device: 'wandpanel', version: '0.6.1', name: m.name, serial: m.serial, rev: 1, page: m.page, pages: 3, ids: m.ids, titles: m.titles }));
+                ws.send(JSON.stringify({ t: 'info', device: 'wandpanel', version: m.version, board: m.board, store: m.store ? 1 : undefined, fresh: m.fresh, name: m.name, serial: m.serial, rev: 1, page: m.page, pages: 3, ids: m.ids, titles: m.titles }));
                 ws.send(JSON.stringify(status()));
-            } else if (j.t === 'objr') {
+            } else if (j.t === 'objr' || j.t === 'iobr' || j.t === 'hist') {
                 const w = m.waiting[j.req];
                 if (w) {
                     delete m.waiting[j.req];
@@ -141,6 +218,15 @@ function createMockPanel(opts = {}) {
             broadcast({ t: 'objq', req, q, to: 3, ...extra });
             setTimeout(() => reject(new Error('keine Antwort auf objq')), 5000);
         });
+    /** Anfrage mit Antwort (hist, iobr) */
+    m.ask = o =>
+        new Promise((resolve, reject) => {
+            const req = ++m.reqNo;
+            m.waiting[req] = resolve;
+            broadcast({ ...o, req, to: 2 });
+            setTimeout(() => reject(new Error(`keine Antwort auf ${o.t}`)), 10000);
+        });
+    m.emit = broadcast;
     m.palm = () => broadcast({ t: 'palm' });
     m.changeLayout = ids => {
         m.ids = ids;

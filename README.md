@@ -4,7 +4,7 @@
 
 Ein Adapter für Lowtecs ESP32-Geräte, mehrere je Instanz, jedes unter seiner Seriennummer:
 
-- **Wandpanel** (GUITION ESP32-4848S040) mit der Firmware aus [Lowtec192/ESP32-4848S040](https://github.com/Lowtec192/ESP32-4848S040). Die Seiten entstehen im Designer der Web-Oberfläche des Panels; der Adapter sorgt dafür, dass die Kacheln die ioBroker-Werte zeigen und Bedienungen in ioBroker ankommen.
+- **Wandpanel** (GUITION ESP32-4848S040 oder BigTreeTech Panda Touch) mit der Firmware aus [Lowtec192/ESP32-4848S040](https://github.com/Lowtec192/ESP32-4848S040). Die Seiten entstehen im Designer der Web-Oberfläche des Panels; der Adapter sorgt dafür, dass die Kacheln die ioBroker-Werte zeigen und Bedienungen in ioBroker ankommen.
 - **Statusdisplay** (MAX7219-LED-Matrix, Seeed XIAO ESP32-C6/S3) mit der Firmware aus [Lowtec192/Statusdisplay](https://github.com/Lowtec192/Statusdisplay) – ab Adapter 0.4.0, ersetzt den Adapter [statusdisplay](https://github.com/Lowtec192/ioBroker.statusdisplay) (siehe [Umzug](#umzug-vom-adapter-statusdisplay)).
 
 Was der Adapter kann:
@@ -15,9 +15,10 @@ Was der Adapter kann:
 - **Steuerung:** Panel: Seite, Bildschirm an/aus, Helligkeit, Meldung einblenden, Relais. Statusdisplay: Modus, Helligkeit, Lauf- und Prioritätstexte, Töne, Timer, Störungen quittieren. Beide: Neustart, Firmware-Update.
 - **Patsch-Geste** (Panel ab 0.7.0): Drückt jemand mit der flachen Hand auf das Panel, wird `control.palm` für eine Sekunde `true`.
 - **Matrix-Regen**: startet und stoppt den gemeinsamen „digitalen Regen“ auf allen Geräten (Wandpanels ab Firmware 0.8.0, Bedienteil, Statusdisplays ab 3.34) über `matrix.active` und meldet, wenn ein Gerät ihn startet.
+- **Speicher für die Wandpanels** (Panel ab Firmware 0.19.0): automatische Sicherung, Verläufe in einer eigenen SQLite-Datenbank (auch für eCharts und Skripte), Diashow, Ereignisprotokoll und Firmware-Updates – ohne SD-Karte im Panel, siehe [Speicher](#speicher-für-die-wandpanels).
 - **Suche im Netz** per mDNS findet beide Gerätetypen.
 
-Voraussetzung: **Panel-Firmware 0.6.1 oder neuer** (Datenpunkt-Auswahl und Patsch-Geste ab 0.7.0), **Statusdisplay ab 3.16**, für Datenpunkte an Diensten/Tastern und die Suche ab **3.35**; js-controller ≥ 6.0.11, Admin ≥ 7.0.23, Node.js ≥ 20.
+Voraussetzung: **Panel-Firmware 0.6.1 oder neuer** (Datenpunkt-Auswahl und Patsch-Geste ab 0.7.0), **Statusdisplay ab 3.16**, für Datenpunkte an Diensten/Tastern und die Suche ab **3.35**; js-controller ≥ 6.0.11, Admin ≥ 7.0.23, Node.js ≥ 20. Die Datenbank (Verläufe, Sicherung, Protokoll) braucht **Node.js ≥ 22.13**; mit älterem Node.js läuft alles andere wie bisher, und im Log steht ein Hinweis.
 
 ## Installation
 
@@ -58,6 +59,12 @@ iob add esp32-4848s040
 | Zeitlimit | für REST-Aufrufe und den Verbindungsaufbau |
 | Anzeigedauer Meldung | für `control.toast` |
 | Nur bestätigte Werte | Schickt nur `ack=true` an die Geräte. Sonst zeigt das Gerät einen Befehl sofort an, noch bevor das Ziel ihn bestätigt. |
+
+Unter *Optionen* steht auch der Schalter für die **Firmware**: Der Adapter sieht alle 6 Stunden auf GitHub nach und hält die neue Version bereit. Installiert wird nichts von selbst, sondern am Panel, in dessen Web-Oberfläche oder mit `control.updateInstall`.
+
+### Verläufe, Sicherungen, Diashow, Protokoll
+
+Siehe [Speicher für die Wandpanels](#speicher-für-die-wandpanels).
 
 ### Matrix-Regen
 
@@ -105,6 +112,9 @@ Je Gerät unter `esp32-4848s040.<instanz>.<seriennummer>` (letzte 3 Byte der MAC
 | `control.palm` | boolean | 1 s lang `true`, wenn jemand mit der flachen Hand auf das Panel drückt |
 | `info.lastPalm` | number | Zeitpunkt der letzten Patsch-Geste |
 | `control.toast` | string (rw) | Text kurz auf dem Panel einblenden |
+| `control.backup` | button | Panel jetzt im Adapter sichern |
+| `info.lastBackup` | number | Zeitpunkt der letzten Sicherung im Adapter |
+| `info.lastEvent` | string | letztes Ereignis am Panel (Bedienung, Start, WLAN …) |
 | `relays.1` … `relays.3` | boolean (rw) | nur bei der Relais-Variante (in der Panel-Web-Oberfläche eingeschaltet) |
 
 ### Nur Statusdisplay
@@ -149,7 +159,45 @@ Für alle Geräte gemeinsam unter `esp32-4848s040.<instanz>.matrix` (Protokoll: 
 | `matrix.source` | string | wer den letzten Durchlauf gestartet hat (`ioBroker` oder Name des Geräts) |
 | `matrix.devices` | string (JSON) | Geräte, die sich in den letzten 3 Minuten gemeldet haben |
 
-### Beispiele
+## Speicher für die Wandpanels
+
+Braucht Panel-Firmware 0.19.0 oder neuer. Alles liegt im Datenordner der Instanz (`iobroker-data/esp32-4848s040.<instanz>`) und kommt damit ins normale ioBroker-Backup: die Datenbank `wandpanel.db`, die Dateien der Sicherungen und bis zu 300 fertig verkleinerte Diashow-Bilder. Alle Verbindungen gehen vom Adapter zum Panel – am ioBroker-Rechner muss kein Port geöffnet werden, auch in Docker nicht.
+
+### Verläufe
+
+- Jeder Datenpunkt, der auf einem Panel in einer **Diagramm-Kachel** steckt, wird von selbst aufgezeichnet. Weitere schaltet man in der Objektliste am **Zahnrad** ein.
+- *alle 5 Minuten*: zeitlich gewichteter Mittelwert, für Messwerte. Nach einem Jahr (einstellbar) werden daraus Stundenwerte mit Mittel, Minimum und Maximum, die dauerhaft bleiben. Grob 100 000 Werte je Datenpunkt und Jahr, also wenige MB.
+- *bei jeder Änderung*: für Schalter; auf Wunsch mit Mindeständerung. Diese Werte werden nicht verdichtet.
+- Entfernt man eine Kachel, läuft die Aufzeichnung weiter. Ausschalten geht am Zahnrad; vorhandene Werte bleiben, und der Adapter schaltet den Datenpunkt nicht wieder ein.
+- **eCharts:** im Diagramm die Instanz `esp32-4848s040.<instanz>` als Datenquelle wählen. **Skripte:** wie beim Adapter history:
+
+```js
+getHistory('esp32-4848s040.0', {
+    id: '0_userdata.0.temp',
+    start: Date.now() - 24 * 3600 * 1000,
+    end: Date.now(),
+    aggregate: 'average', // none, onchange, minmax, average, min, max, total, count
+    step: 3600 * 1000,
+}, (err, result) => console.log(result));
+```
+
+Dazu kennt der Adapter die Nachrichten `enableHistory`, `disableHistory` und `getEnabledDPs`.
+
+### Sicherungen
+
+- Nach jeder Änderung am Panel und einmal täglich; eine neue Sicherung entsteht nur, wenn sich etwas geändert hat. Je Panel bleiben die letzten 10 automatischen (einstellbar), von Hand angelegte bis zum Löschen. Gleiche Dateien liegen nur einmal auf der Platte.
+- Enthalten sind Einstellungen, Seiten, Hintergrundbilder und Icons. **Passwörter** überträgt das Panel nur, wenn dort ein API-Schlüssel oder ein Web-Passwort gesetzt ist; der Adapter speichert die Einstellungen verschlüsselt (mit dem Schlüssel dieses ioBroker-Systems, sie lassen sich also nicht auf einem fremden System lesen). Der WLAN-Zugang ist nie dabei.
+- **Zurückspielen:** im Reiter *Sicherungen*, in der Web-Oberfläche des Panels unter *System* oder auf Nachfrage an einem frischen Panel. Auf ein anderes Panel kommen Name und Hostname nicht mit, auf ein anderes Gerät (4848S040 ↔ Panda Touch) auch keine Hintergrundbilder und Hardware-Einstellungen.
+
+### Diashow
+
+Bilder (JPEG oder PNG) im Reiter *Diashow* oder im Admin unter **Dateien** → `esp32-4848s040.<instanz>` → `diashow` ablegen, dazu auf Wunsch einen Ordner auf dem ioBroker-Rechner angeben (z. B. eine NAS-Freigabe; auch Unterordner). Der Adapter dreht sie nach EXIF, verkleinert sie auf die Bildschirmgröße des Panels und schickt sie einzeln. Am Panel im Designer als Bildschirmschoner „Diashow“ wählen.
+
+### Protokoll
+
+Die Ereignisse aller Panels (Start, WLAN, Bedienungen, Updates …), filterbar nach Panel, Zeitraum und Text. Sie bleiben ein Jahr (einstellbar).
+
+## Beispiele
 
 ```js
 // Klingel: Panel im Flur aufwecken, Meldung zeigen und auf die Kamera-Seite springen
@@ -207,6 +255,13 @@ Der Adapter hält je Gerät eine WebSocket-Verbindung auf Port 81 offen und verb
 REST (Port 80) nutzt der Adapter beim Panel nur für Systemwerte, Helligkeit, Relais, Neustart und Update. Beim Statusdisplay kommt der ganze Zustand aus `GET /api/status`, und Befehle gehen über `/api/cmd`, `/api/text`, `/api/beep`, `/api/timer`, `/api/waste`, `/api/online` und `/api/reboot`. Anfragen an ein Gerät laufen nacheinander, nie gleichzeitig.
 
 ## Changelog
+
+### 0.5.0 (2026-12-18)
+
+- Speicher für die Wandpanels ab Panel-Firmware 0.19.0: automatische Sicherung, Verläufe in einer SQLite-Datenbank (Datenquelle für eCharts, `getHistory`), Diashow, Ereignisprotokoll, Firmware-Updates über den Adapter
+- Neue Reiter *Verläufe*, *Sicherungen*, *Diashow*, *Protokoll*; Einstellungen je Datenpunkt am Zahnrad
+- `control.backup`, `info.lastBackup`, `info.lastEvent`
+- Panda Touch wird erkannt (`info.board`)
 
 ### 0.4.0 (2026-12-17)
 

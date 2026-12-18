@@ -15,6 +15,9 @@
  *   - ab Display-Firmware 3.35 zusätzlich WebSocket wie beim Panel: Datenpunkte der Dienste und Taster
  *     (ids/vals/set), Datenpunkt-Suche aus der Web-Oberfläche (objq), "poke" = Zustand gleich abholen
  *
+ * Speicher für die Wandpanels (lib/storage.js): SQLite-Datenbank mit Verläufen und Ereignisprotokoll,
+ * Sicherung der Panels, Diashow, Firmware.
+ *
  * Für alle gemeinsam: Matrix-Regen (UDP, lib/matrix.js), Suche per mDNS.
  */
 
@@ -24,8 +27,10 @@ const { discover, makeResolver } = require('./lib/mdns');
 const { toPanel, fromPanel, safeId } = require('./lib/convert');
 const { MatrixSync, cleanParams } = require('./lib/matrix');
 const { SdDevice } = require('./lib/statusdisplay');
+const { Storage } = require('./lib/storage');
 
 const SLEEP = { 0: 'an', 1: 'gedimmt', 2: 'aus' };
+const BOARDS = { '4848s040': 'ESP32-4848S040', pandatouch: 'BigTreeTech Panda Touch' };
 const TYPES = { wandpanel: 'Wandpanel', statusdisplay: 'Statusdisplay' };
 /** Datenpunkt-Zuordnungen des alten Adapters statusdisplay: Modus -> iob_mode der Firmware */
 const OLD_MODES = ['auto', 'value', 'text', 'status', 'invert'];
@@ -93,6 +98,9 @@ const PANEL_OBJECTS = {
     'control.palm': st('boolean', 'indicator', 'Patsch-Geste (flache Hand), 1 s lang true', { def: false }),
     'info.lastPalm': st('number', 'date', 'Zuletzt gepatscht'),
     'control.toast': st('string', 'text', 'Meldung auf dem Panel anzeigen', { write: true, def: '' }),
+    'info.lastBackup': st('number', 'date', 'Letzte Sicherung im Adapter'),
+    'info.lastEvent': st('string', 'text', 'Letztes Ereignis am Panel'),
+    'control.backup': button('Jetzt im Adapter sichern'),
 };
 
 /** Matrix-Regen (Kanal matrix, für alle Geräte gemeinsam) */
@@ -137,8 +145,15 @@ class Esp324848s040 extends utils.Adapter {
         /** @type {{id: string, timer: NodeJS.Timeout|null}} laufender Durchlauf */
         this.mxRun = { id: '', timer: null };
         this.stopped = false;
+        /** @type {Storage|null} */
+        this.store = null;
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
+        this.on('objectChange', (id, obj) => {
+            if (this.store) {
+                this.store.onObjectChange(id, obj);
+            }
+        });
         this.on('message', this.onMessage.bind(this));
         this.on('unload', this.onUnload.bind(this));
     }
@@ -147,6 +162,9 @@ class Esp324848s040 extends utils.Adapter {
         await this.setStateAsync('info.connection', false, true);
         const cfg = this.config;
         await this.matrixSetup().catch(e => this.log.warn(`Matrix-Regen: ${e.message}`));
+        const store = new Storage(this);
+        await store.start().catch(e => this.log.error(`Speicher: ${e.message}`));
+        this.store = store;
         /** @type {any[]} */
         const all = Array.isArray(cfg.panels) ? cfg.panels : [];
         const rows = all.filter(r => r && r.enabled !== false && String(r.host || '').trim());
@@ -180,6 +198,9 @@ class Esp324848s040 extends utils.Adapter {
                 relays: 0,
                 pollTimer: null,
                 lastErr: '',
+                board: '',
+                version: '',
+                store: 0, // Panel kann den Speicher des Adapters nutzen (ab Firmware 0.19.0)
                 /** @type {SdDevice|null} */
                 sd: null,
                 online: false, // Statusdisplay: per REST erreichbar
@@ -248,6 +269,9 @@ class Esp324848s040 extends utils.Adapter {
     wire(c) {
         const p = c.panel;
         const label = c.label;
+        if (this.store) {
+            this.store.wire(c);
+        }
         p.on('info', async m => {
             try {
                 if (c.type === 'statusdisplay') {
@@ -281,12 +305,15 @@ class Esp324848s040 extends utils.Adapter {
                 await this.setStateAsync(`${pre}info.ip`, p.addr.replace(/:\d+$/, ''), true);
                 await this.setStateAsync(`${pre}info.serial`, String(m.serial || ''), true);
                 await this.setStateAsync(`${pre}info.version`, String(m.version || ''), true);
-                await this.setStateAsync(`${pre}info.board`, 'ESP32-4848S040', true);
+                await this.setStateAsync(`${pre}info.board`, BOARDS[m.board || '4848s040'] || m.board, true);
                 await this.setTitles(c, m.titles);
                 await this.setPage(c, Number(m.page) || 0);
                 await this.updateIds(c, m.ids || []);
                 await this.updateConnection();
                 this.poll(c);
+                if (this.store) {
+                    await this.store.connected(c, m);
+                }
             } catch (e) {
                 this.log.error(`${label()}: ${e.message}`);
             }
@@ -295,6 +322,11 @@ class Esp324848s040 extends utils.Adapter {
             await this.setTitles(c, m.titles);
             await this.updateIds(c, m.ids || []);
             this.log.debug(`${label()}: Datenpunkte geändert, jetzt ${(m.ids || []).length}`);
+            if (this.store && c.type === 'wandpanel') {
+                c.fresh = false; // es gibt jetzt ein eigenes Layout
+                await this.store.syncCharts(c);
+                this.store.backupSoon(c, 10000);
+            }
         });
         p.on('set', (id, val) =>
             this.panelSet(c, id, val).catch(e => {
@@ -795,7 +827,8 @@ class Esp324848s040 extends utils.Adapter {
                     await set('info.sd', !!s.sd.mounted);
                     await set('info.sdFree', s.sd.mounted ? Math.round((s.sd.total - s.sd.used) / 1048576) : 0);
                 }
-                if (s.ota) {
+                // weiß der Adapter selbst Bescheid (Release auf GitHub), gilt seine Auskunft
+                if (s.ota && !(this.store && this.store.fw && this.store.fw.assets[c.board])) {
                     await set('info.updateAvailable', !!s.ota.available);
                     if (s.ota.latest) {
                         await set('info.latestVersion', s.ota.latest);
@@ -838,7 +871,9 @@ class Esp324848s040 extends utils.Adapter {
                     set.delete(c);
                     if (!set.size) {
                         this.subs.delete(id);
-                        await this.unsubscribeForeignStatesAsync(id);
+                        if (!this.store || !this.store.needs(id)) {
+                            await this.unsubscribeForeignStatesAsync(id);
+                        }
                     }
                 }
             }
@@ -943,6 +978,9 @@ class Esp324848s040 extends utils.Adapter {
                 }
             });
         }
+        if (this.store) {
+            this.store.onState(id, state);
+        }
         const set = this.subs.get(id);
         if (!set) {
             return;
@@ -1016,11 +1054,26 @@ class Esp324848s040 extends utils.Adapter {
                 await p.rest('/api/restart', {});
                 this.log.info(`${c.row.name || c.row.host}: Neustart ausgelöst`);
                 break;
+            case 'control.backup':
+                need();
+                if (this.store) {
+                    await this.store.backup(c, true);
+                }
+                await this.setStateAsync(rel, false, true);
+                break;
             case 'control.updateCheck':
+                if (this.store && this.store.fw) {
+                    await this.store.checkFirmware(true);
+                    break;
+                }
                 await p.rest('/api/update/github', { action: 'check' });
                 setTimeout(() => this.poll(c), 8000);
                 break;
             case 'control.updateInstall':
+                if (this.store && this.store.fw && this.store.fw.newer(c.board, c.version)) {
+                    await this.store.install(c);
+                    break;
+                }
                 await p.rest('/api/update/github', { action: 'install' });
                 this.log.info(`${c.row.name || c.row.host}: Firmware-Update gestartet`);
                 break;
@@ -1198,6 +1251,11 @@ class Esp324848s040 extends utils.Adapter {
         }
         const reply = r => obj.callback && this.sendTo(obj.from, obj.command, r, obj.callback);
         try {
+            const own = this.store ? this.store.message(obj.command, obj.message) : undefined;
+            if (own !== undefined) {
+                reply(await own);
+                return;
+            }
             if (obj.command === 'discover') {
                 const list = await discover(3000);
                 reply(
@@ -1408,6 +1466,9 @@ class Esp324848s040 extends utils.Adapter {
                     clearTimeout(c.palmTimer);
                 }
                 c.panel.stop();
+            }
+            if (this.store) {
+                this.store.stop();
             }
             callback();
         } catch {

@@ -298,6 +298,409 @@
                     "md": 12,
                     "lg": 12,
                     "xl": 12
+                },
+                "hdrFw": {
+                    "type": "header",
+                    "text": "Firmware",
+                    "size": 3,
+                    "newLine": true
+                },
+                "fwEnabled": {
+                    "type": "checkbox",
+                    "label": "Fetch firmware of the wall panels from GitHub and pass it on",
+                    "default": true,
+                    "help": "The adapter looks every 6 hours. Nothing is installed by itself: start it on the panel, in its web interface or with control.updateInstall.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        },
+        "tabHistory": {
+            "type": "panel",
+            "label": "Histories",
+            "items": {
+                "histInfo": {
+                    "type": "staticText",
+                    "text": "The adapter keeps its own SQLite database in the data folder of the instance (part of the ioBroker backup). Every datapoint used in a chart tile is recorded automatically; others can be switched on with the gear icon in the object list. In eCharts, select this instance as data source.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "histEnabled": {
+                    "type": "checkbox",
+                    "label": "Record histories",
+                    "default": true,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "histAuto": {
+                    "type": "checkbox",
+                    "label": "Record datapoints of chart tiles automatically",
+                    "default": true,
+                    "disabled": "!data.histEnabled",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "histRawDays": {
+                    "type": "number",
+                    "label": "Keep 5-minute values",
+                    "help": "Afterwards condensed to hourly values, which are kept permanently. Datapoints recorded on every change are never condensed.",
+                    "min": 7,
+                    "max": 3650,
+                    "default": 365,
+                    "unit": "days",
+                    "disabled": "!data.histEnabled",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "dbHdr": {
+                    "type": "header",
+                    "text": "Database",
+                    "size": 3,
+                    "newLine": true
+                },
+                "_db": {
+                    "type": "textSendTo",
+                    "label": "Contents",
+                    "container": "html",
+                    "command": "dbHtml",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        },
+        "tabBackup": {
+            "type": "panel",
+            "label": "Backups",
+            "items": {
+                "bakInfo": {
+                    "type": "staticText",
+                    "text": "Panels with firmware 0.19.0 or newer are backed up after every change (settings, pages, images, icons). Passwords are only included if an API key or a web password is set on the panel, and are stored encrypted. WLAN access is never overwritten when restoring.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "bakEnabled": {
+                    "type": "checkbox",
+                    "label": "Back up panels automatically",
+                    "default": true,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "bakKeep": {
+                    "type": "number",
+                    "label": "Automatic backups per panel",
+                    "help": "Backups made by hand are kept until you delete them.",
+                    "min": 1,
+                    "max": 200,
+                    "default": 10,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "bakListHdr": {
+                    "type": "header",
+                    "text": "Existing backups",
+                    "size": 3,
+                    "newLine": true
+                },
+                "_bakList": {
+                    "type": "textSendTo",
+                    "container": "html",
+                    "command": "backupHtml",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "bakActHdr": {
+                    "type": "header",
+                    "text": "Back up and restore",
+                    "size": 3,
+                    "newLine": true
+                },
+                "_bakPanel": {
+                    "type": "selectSendTo",
+                    "label": "Panel",
+                    "command": "panelList",
+                    "jsonData": "{}",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "_bakNow": {
+                    "type": "sendTo",
+                    "command": "backupNow",
+                    "label": "Back up now",
+                    "jsonData": "{\"serial\":\"${data._bakPanel}\"}",
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "timeout": 120000,
+                    "disabled": "!data._bakPanel",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "_bakId": {
+                    "type": "selectSendTo",
+                    "label": "Backup",
+                    "command": "backupList",
+                    "jsonData": "{}",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 8,
+                    "lg": 6,
+                    "xl": 6
+                },
+                "_bakRestore": {
+                    "type": "sendTo",
+                    "command": "backupRestore",
+                    "label": "Restore to this panel",
+                    "jsonData": "{\"serial\":\"${data._bakPanel}\",\"id\":\"${data._bakId}\"}",
+                    "variant": "contained",
+                    "showProcess": true,
+                    "timeout": 300000,
+                    "disabled": "!data._bakPanel || !data._bakId",
+                    "confirm": {
+                        "type": "warning",
+                        "title": "Restore backup",
+                        "text": "Pages, images and settings of the selected panel are replaced, then it restarts.",
+                        "ok": "Restore",
+                        "cancel": "Cancel"
+                    },
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "_bakDelete": {
+                    "type": "sendTo",
+                    "command": "backupDelete",
+                    "label": "Delete backup",
+                    "jsonData": "{\"id\":\"${data._bakId}\"}",
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "disabled": "!data._bakId",
+                    "confirm": {
+                        "type": "warning",
+                        "title": "Delete backup",
+                        "text": "The selected backup is deleted permanently.",
+                        "ok": "Delete",
+                        "cancel": "Cancel"
+                    },
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                }
+            }
+        },
+        "tabSlides": {
+            "type": "panel",
+            "label": "Slideshow",
+            "items": {
+                "slInfo": {
+                    "type": "staticText",
+                    "text": "Images for the screensaver \"slideshow\" of the panels (JPEG or PNG). They are stored once here; every panel gets them in its own size. On the panel choose the source ioBroker in the designer.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "slidesEnabled": {
+                    "type": "checkbox",
+                    "label": "Offer images to the panels",
+                    "default": true,
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_slides": {
+                    "type": "fileSelector",
+                    "label": "Images",
+                    "objectID": "esp32-4848s040.%INSTANCE%",
+                    "pattern": "diashow/*.{jpg,jpeg,png,JPG,JPEG,PNG}",
+                    "upload": "diashow/",
+                    "fileTypes": "image",
+                    "refresh": true,
+                    "delete": true,
+                    "noNone": false,
+                    "help": "Upload by dropping files here, or in the tab Files of the admin: esp32-4848s040.<instance>, folder diashow.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "slidesDir": {
+                    "type": "text",
+                    "label": "Additional folder on the ioBroker computer",
+                    "help": "optional, e.g. /mnt/nas/pictures – with subfolders, read only",
+                    "default": "",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 8,
+                    "lg": 6,
+                    "xl": 6
+                },
+                "slidesFit": {
+                    "type": "select",
+                    "label": "Other aspect ratio",
+                    "options": [
+                        {
+                            "label": "fill the screen (crop)",
+                            "value": "cover"
+                        },
+                        {
+                            "label": "show completely (black bars)",
+                            "value": "contain"
+                        }
+                    ],
+                    "default": "cover",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                }
+            }
+        },
+        "tabLog": {
+            "type": "panel",
+            "label": "Log",
+            "items": {
+                "_logPanel": {
+                    "type": "selectSendTo",
+                    "label": "Panel",
+                    "command": "panelListAll",
+                    "jsonData": "{}",
+                    "default": "*",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
+                },
+                "_logDays": {
+                    "type": "select",
+                    "label": "Period",
+                    "options": [
+                        {
+                            "label": "last day",
+                            "value": 1
+                        },
+                        {
+                            "label": "last 7 days",
+                            "value": 7
+                        },
+                        {
+                            "label": "last 30 days",
+                            "value": 30
+                        },
+                        {
+                            "label": "everything",
+                            "value": 3650
+                        }
+                    ],
+                    "default": 1,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 3,
+                    "lg": 2,
+                    "xl": 2
+                },
+                "_logText": {
+                    "type": "text",
+                    "label": "Contains",
+                    "default": "",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 5,
+                    "lg": 4,
+                    "xl": 4
+                },
+                "_log": {
+                    "type": "textSendTo",
+                    "container": "html",
+                    "command": "logHtml",
+                    "alsoDependsOn": [
+                        "_logPanel",
+                        "_logDays",
+                        "_logText"
+                    ],
+                    "jsonData": "{\"serial\":${JSON.stringify(data._logPanel || \"\")},\"days\":${Number(data._logDays) || 1},\"text\":${JSON.stringify(data._logText || \"\")}}",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "logDays": {
+                    "type": "number",
+                    "label": "Keep events",
+                    "min": 1,
+                    "max": 3650,
+                    "default": 365,
+                    "unit": "days",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 4,
+                    "lg": 3,
+                    "xl": 3
                 }
             }
         },

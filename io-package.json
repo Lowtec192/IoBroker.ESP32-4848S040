@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.4.0",
+        "version": "0.5.0",
         "news": {
+            "0.5.0": {
+                "en": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
+                "de": "Speicher im Adapter (Panel-Firmware 0.19.0): automatische Sicherung der Panels, Verläufe in einer SQLite-Datenbank (auch für eCharts und Skripte), Diashow, Ereignisprotokoll und Firmware-Updates ohne SD-Karte; Panda Touch wird erkannt",
+                "ru": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
+                "pt": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
+                "nl": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
+                "fr": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
+                "it": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
+                "es": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
+                "pl": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
+                "uk": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
+                "zh-cn": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised"
+            },
             "0.4.0": {
                 "en": "Status displays (MAX7219) as a second device type under their serial number: all values and commands of the former adapter statusdisplay, plus states for services and buttons chosen on the display (firmware 3.35); take-over button for the old adapter; common base info.* / control.* for all devices; matrix.group",
                 "de": "Statusdisplays (MAX7219) als zweiter Gerätetyp unter ihrer Seriennummer: alle Werte und Befehle des bisherigen Adapters statusdisplay, dazu Datenpunkte für Dienste und Taster, ausgewählt am Display (Firmware 3.35); Übernahme-Knopf für den alten Adapter; gemeinsames Grundgerüst info.* / control.* für alle Geräte; matrix.group",
@@ -113,7 +126,8 @@
         "connectionType": "local",
         "dataSource": "push",
         "adminUI": {
-            "config": "json"
+            "config": "json",
+            "custom": "json"
         },
         "dependencies": [
             {
@@ -125,7 +139,14 @@
                 "admin": ">=7.0.23"
             }
         ],
-        "messagebox": true
+        "messagebox": true,
+        "supportedMessages": {
+            "custom": true,
+            "getHistory": true
+        },
+        "supportCustoms": true,
+        "getHistory": true,
+        "dataFolder": "esp32-4848s040.%INSTANCE%"
     },
     "native": {
         "panels": [],
@@ -139,10 +160,29 @@
         "mxBroadcast": false,
         "mxNet": "",
         "mxAddress": "",
-        "mxPort": 7701
+        "mxPort": 7701,
+        "histEnabled": true,
+        "histAuto": true,
+        "histRawDays": 365,
+        "bakEnabled": true,
+        "bakKeep": 10,
+        "slidesEnabled": true,
+        "slidesDir": "",
+        "slidesFit": "cover",
+        "fwEnabled": true,
+        "logDays": 365
     },
     "objects": [],
     "instanceObjects": [
+        {
+            "_id": "",
+            "type": "meta",
+            "common": {
+                "name": "Bilder für die Diashow der Wandpanels",
+                "type": "meta.user"
+            },
+            "native": {}
+        },
         {
             "_id": "info",
             "type": "channel",

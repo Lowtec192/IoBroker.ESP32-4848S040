@@ -1,11 +1,20 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('path');
 const { expect } = require('chai');
 const { tests } = require('@iobroker/testing');
 const dgram = require('dgram');
 const { createMockPanel } = require('./lib/mockPanel');
 const { createMockDisplay } = require('./lib/mockDisplay');
+const http = require('node:http');
+const { createHash } = require('node:crypto');
+const jpeg = require('jpeg-js');
+
+/** einfarbiges JPEG */
+function jpg(w, h) {
+    return Buffer.from(jpeg.encode({ data: Buffer.alloc(w * h * 4, 120), width: w, height: h }, 90).data);
+}
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -29,7 +38,7 @@ async function until(cond, ms = 8000) {
 tests.integration(path.join(__dirname, '..'), {
     defineAdditionalTests({ suite }) {
         suite('gegen ein nachgebildetes Panel', getHarness => {
-            let harness, mock, disp, dispPort;
+            let harness, mock, disp, dispPort, panda, fresh, gh, fwBin;
             const NS = 'esp32-4848s040.0';
             const get = async id => {
                 const s = await harness.states.getStateAsync(`${NS}.${id}`);
@@ -41,10 +50,61 @@ tests.integration(path.join(__dirname, '..'), {
             before(async function () {
                 this.timeout(60000);
                 mock = await createMockPanel({ apiKey: 'geheim' }).listen();
+                panda = await createMockPanel({
+                    store: true,
+                    apiKey: 'geheim',
+                    serial: 'beef01',
+                    name: 'Küche',
+                    board: 'pandatouch',
+                    colsMax: 8,
+                    ids: ['0_userdata.0.temp', '0_userdata.0.licht'],
+                    layout: {
+                        grid: { cols: 8, rows: 4 },
+                        pages: [
+                            {
+                                tiles: [
+                                    { type: 'value', state: '0_userdata.0.text' },
+                                    { type: 'chart', state: '0_userdata.0.temp', lines: [{ state: '0_userdata.0.licht' }, { state: 'relay:1' }] },
+                                ],
+                            },
+                        ],
+                    },
+                    files: {
+                        '/layout.json': { data: Buffer.from('{"grid":{"cols":8}}'), t: 1800000000 },
+                        '/icons/küche.a8': { data: Buffer.alloc(1600, 7), t: 1800000000 },
+                        '/bg.rgb565': { data: Buffer.alloc(800 * 480 * 2, 3), t: 1800000000 },
+                    },
+                    picsum: jpg(800, 480),
+                }).listen();
+                fresh = await createMockPanel({ store: true, apiKey: 'geheim', serial: 'beef02', name: 'Neu', board: 'pandatouch', colsMax: 8, fresh: true, ids: [] }).listen();
+                // nachgebildete Release-Auskunft
+                fwBin = Buffer.alloc(300000, 1);
+                fwBin[0] = 0xe9;
+                gh = http.createServer((req, res) => {
+                    if (req.url === '/latest') {
+                        const base = `http://127.0.0.1:${gh.address().port}`;
+                        res.setHeader('Content-Type', 'application/json');
+                        res.end(
+                            JSON.stringify({
+                                tag_name: 'v0.20.0',
+                                body: 'Neues',
+                                assets: [
+                                    { name: 'PandaTouch-0.20.0.bin', browser_download_url: `${base}/bin`, size: fwBin.length, digest: `sha256:${createHash('sha256').update(fwBin).digest('hex')}` },
+                                ],
+                            }),
+                        );
+                    } else {
+                        res.end(fwBin);
+                    }
+                });
+                await new Promise(r => gh.listen(0, '127.0.0.1', () => r(undefined)));
                 disp = createMockDisplay({ user: 'admin', pass: 'geheim123' });
                 dispPort = await disp.listen();
                 await disp.listenWs();
                 harness = getHarness();
+                // Datenbank eines früheren Testlaufs
+                fs.rmSync(path.join(harness.testDir, 'iobroker-data', NS), { recursive: true, force: true });
+                fs.rmSync(path.join(harness.testDir, 'iobroker-data', 'files', NS), { recursive: true, force: true });
                 for (const [id, type, extra] of [
                     ['0_userdata.0.licht', 'boolean', {}],
                     ['0_userdata.0.temp', 'number', { min: 4, max: 30 }],
@@ -63,6 +123,8 @@ tests.integration(path.join(__dirname, '..'), {
                         panels: [
                             { enabled: true, name: 'Flur', host: `127.0.0.1:${mock.httpPort}`, apiKey: '', wsPort: mock.wsPort },
                             { enabled: false, name: 'aus', host: '127.0.0.1:1', apiKey: '' },
+                            { enabled: true, type: 'wandpanel', name: 'Küche', host: `127.0.0.1:${panda.httpPort}`, apiKey: '', wsPort: panda.wsPort },
+                            { enabled: true, type: 'wandpanel', name: '', host: `127.0.0.1:${fresh.httpPort}`, apiKey: '', wsPort: fresh.wsPort },
                             {
                                 enabled: true,
                                 type: 'auto',
@@ -85,11 +147,20 @@ tests.integration(path.join(__dirname, '..'), {
                         mxNet: '',
                         mxAddress: '127.0.0.1', // Unicast an sich selbst statt Multicast
                         mxPort: 47711,
+                        fwApi: `http://127.0.0.1:${gh.address().port}/latest`,
                     },
                 });
                 await harness.startAdapterAndWait(true);
             });
             after(async () => {
+                for (const p of [panda, fresh]) {
+                    if (p) {
+                        await p.close();
+                    }
+                }
+                if (gh) {
+                    gh.close();
+                }
                 if (mock) {
                     await mock.close();
                 }
@@ -350,6 +421,145 @@ tests.integration(path.join(__dirname, '..'), {
                 expect(bad.error).to.match(/API-Schlüssel/);
                 const sd = await ask('test', { host: `127.0.0.1:${dispPort}`, user: 'admin', password: 'geheim123' });
                 expect(sd.result).to.match(/Verbindung OK: statusdisplay \(Statusdisplay, Firmware 3\.35/);
+            });
+
+            const ask = (cmd, msg) => new Promise(r => harness.sendTo(NS, cmd, msg, r));
+
+            it('Speicher: Verläufe der Diagramm-Kacheln werden aufgezeichnet', async function () {
+                this.timeout(20000);
+                await until(async () => (await get('beef01.info.connected')) === true);
+                expect(await get('beef01.info.board')).to.equal('BigTreeTech Panda Touch');
+                await until(async () => {
+                    const o = await harness.objects.getObjectAsync('0_userdata.0.licht');
+                    return !!(o.common.custom && o.common.custom[NS]);
+                });
+                const t = await harness.objects.getObjectAsync('0_userdata.0.temp');
+                expect(t.common.custom[NS]).to.include({ enabled: true, mode: 'interval' });
+                expect(t.common).to.include({ min: 4, max: 30 }); // Rest des Objekts bleibt
+                expect((await harness.objects.getObjectAsync('0_userdata.0.licht')).common.custom[NS].mode).to.equal('change');
+                expect((await harness.objects.getObjectAsync('0_userdata.0.text')).common.custom).to.equal(undefined);
+                for (const v of [true, false, true]) {
+                    await harness.states.setStateAsync('0_userdata.0.licht', { val: v, ack: true });
+                    await wait(60);
+                }
+                await harness.states.setStateAsync('0_userdata.0.temp', { val: 19.5, ack: true });
+                await wait(300);
+                const r = await ask('getHistory', { id: '0_userdata.0.licht', options: { start: Date.now() - 60000, end: Date.now(), aggregate: 'none' } });
+                expect(r.error).to.equal(null);
+                expect(r.result.map(x => x.val).slice(-4)).to.deep.equal([true, false, true, true]);
+                const h = await panda.ask({ t: 'histq', id: '0_userdata.0.temp', h: 24, n: 96 });
+                expect(h.v).to.have.length(96);
+                expect(h.v[95]).to.equal(19.5);
+                expect(Object.keys(await ask('getEnabledDPs', {}))).to.have.members(['0_userdata.0.temp', '0_userdata.0.licht']);
+            });
+
+            it('Speicher: von Hand abgeschaltet bleibt abgeschaltet', async function () {
+                this.timeout(15000);
+                // so schaltet der Admin am Zahnrad ab
+                await harness.objects.extendObjectAsync('0_userdata.0.licht', { common: { custom: { [NS]: null } } });
+                await until(async () => !Object.keys(await ask('getEnabledDPs', {})).includes('0_userdata.0.licht'));
+                panda.changeLayout(['0_userdata.0.temp', '0_userdata.0.licht']);
+                await wait(800);
+                expect(Object.keys(await ask('getEnabledDPs', {}))).to.deep.equal(['0_userdata.0.temp']);
+                // die Kachel bekommt ihre Werte trotzdem weiter
+                await harness.states.setStateAsync('0_userdata.0.licht', { val: false, ack: true });
+                await until(async () => panda.values['0_userdata.0.licht'] === 'false');
+                // über die Nachricht wieder einschalten
+                expect(await ask('enableHistory', { id: '0_userdata.0.licht' })).to.deep.equal({ success: true });
+                expect(Object.keys(await ask('getEnabledDPs', {}))).to.have.length(2);
+            });
+
+            it('Speicher: Sicherung auf Knopfdruck, unverändert nur einmal, Passwörter verschlüsselt', async function () {
+                this.timeout(20000);
+                await set('beef01.control.backup', true);
+                await until(async () => Number(await get('beef01.info.lastBackup')) > 0);
+                const l = await panda.ask({ t: 'iobq', cmd: 'backups' });
+                expect(l.list).to.have.length(1);
+                expect(l.list[0]).to.include({ serial: 'beef01', name: 'Küche', board: 'pandatouch', files: 3, secrets: true, same: true });
+                // automatische Sicherung nach einer Meldung des Panels: nichts geändert -> keine zweite
+                const before = panda.rest.filter(x => x.url.startsWith('/api/files/get')).length;
+                panda.emit({ t: 'bak' });
+                await wait(4500);
+                expect((await panda.ask({ t: 'iobq', cmd: 'backups' })).list).to.have.length(1);
+                expect(panda.rest.filter(x => x.url.startsWith('/api/files/get')).length).to.equal(before); // Dateien nicht neu geladen
+                // geänderte Helligkeit -> neue Sicherung
+                panda.settings.brightness = 55;
+                panda.emit({ t: 'bak' });
+                await until(async () => (await panda.ask({ t: 'iobq', cmd: 'backups' })).list.length === 2);
+                const html = await ask('backupHtml', {});
+                expect(html).to.match(/Küche/).and.match(/verschlüsselt/);
+                const dir = path.join(harness.testDir, 'iobroker-data', NS);
+                const all = ['wandpanel.db', 'wandpanel.db-wal']
+                    .map(f => fs.readFileSync(path.join(dir, f)).toString('latin1'))
+                    .join('');
+                expect(all.includes('beef01')).to.equal(true);
+                expect(all.includes('web-geheim')).to.equal(false);
+                expect(all.includes('wlan-geheim')).to.equal(false);
+            });
+
+            it('Speicher: frisches Panel übernimmt die Sicherung, ohne WLAN und Namen', async function () {
+                this.timeout(20000);
+                fresh.files['/alt.txt'] = { data: Buffer.from('weg damit'), t: 0 };
+                fresh.dropClients(); // neu verbinden: Angebot kommt bei der Anmeldung
+                await until(async () => fresh.received.some(m => m.t === 'bakoffer'), 12000);
+                const of = fresh.received.filter(m => m.t === 'bakoffer').pop();
+                expect(of).to.include({ name: 'Küche', same: false });
+                fresh.emit({ t: 'bakrestore', id: of.id });
+                await until(async () => fresh.restarts === 1);
+                expect(Object.keys(fresh.files).sort()).to.deep.equal(['/bg.rgb565', '/icons/küche.a8', '/layout.json']);
+                expect(fresh.files['/bg.rgb565'].data.equals(panda.files['/bg.rgb565'].data)).to.equal(true);
+                expect(fresh.posted).to.include({ brightness: 55, webPass: 'web-geheim', menuPin: '1234', pclkMHz: 15 });
+                expect(fresh.posted).to.not.have.any.keys('ssid', 'wifiPass', 'name', 'hostname');
+                expect(fresh.received.filter(m => m.t === 'progress').pop().pct).to.equal(100);
+            });
+
+            it('Speicher: Sicherung des Panda Touch passt nicht auf ein kleineres Raster', async function () {
+                this.timeout(15000);
+                fresh.board = '4848s040';
+                fresh.colsMax = 6;
+                const id = (await ask('backupList', {}))[0].value;
+                const r = await ask('backupRestore', { serial: 'beef02', id });
+                expect(r.error).to.match(/8 Spalten/);
+                expect(fresh.restarts).to.equal(1);
+                const d = await ask('backupDelete', { id });
+                expect(d.result).to.match(/gelöscht/);
+                expect(await ask('backupList', {})).to.have.length(1);
+            });
+
+            it('Speicher: Diashow in Bildschirmgröße, picsum-Bild speichern', async function () {
+                this.timeout(25000);
+                panda.emit({ t: 'slideq', w: 800, h: 480, shuffle: true });
+                await until(async () => panda.received.some(m => m.t === 'slide' && m.none));
+                const r = await panda.ask({ t: 'iobq', cmd: 'picsave', id: '237' });
+                expect(r.msg).to.match(/picsum-237\.jpg/);
+                await until(async () => panda.offer && panda.offer.slides === 1);
+                fresh.emit({ t: 'slideq', w: 480, h: 480 });
+                await until(async () => fresh.slides.length === 1);
+                const d = jpeg.decode(fresh.slides[0]);
+                expect([d.width, d.height]).to.deep.equal([480, 480]);
+            });
+
+            it('Speicher: Firmware aus dem Release, vom Adapter geliefert', async function () {
+                this.timeout(20000);
+                await until(async () => panda.offer && panda.offer.fw && panda.offer.fw.version === '0.20.0');
+                expect(await get('beef01.info.updateAvailable')).to.equal(true);
+                expect(await get('beef01.info.latestVersion')).to.equal('0.20.0');
+                panda.emit({ t: 'fwq' });
+                await until(async () => panda.updates.length === 1);
+                expect(panda.updates[0].name).to.equal('PandaTouch-0.20.0.bin');
+                expect(panda.updates[0].size).to.equal(fwBin.length);
+                expect(panda.updates[0].data.equals(fwBin)).to.equal(true);
+            });
+
+            it('Speicher: Ereignisprotokoll', async function () {
+                this.timeout(10000);
+                panda.emit({ t: 'ev', list: [{ t: Date.now() - 1000, m: 'Start Wandpanel' }, { t: Date.now(), m: 'Bedienung: <b>licht</b> = 100%' }] });
+                await until(async () => (await get('beef01.info.lastEvent')) === 'Bedienung: <b>licht</b> = 100%');
+                const all = await ask('logHtml', { serial: '*', days: 1, text: '' });
+                expect(all).to.match(/Start Wandpanel/).and.match(/&lt;b&gt;licht/).and.not.match(/<b>licht/);
+                expect(await ask('logHtml', { serial: 'beef01', days: 1, text: '100%' })).to.not.match(/Start Wandpanel/);
+                expect(await ask('logHtml', { serial: 'beef02', days: 1 })).to.match(/Keine Ereignisse/);
+                expect(await ask('dbHtml', {})).to.match(/0_userdata\.0\.temp/);
             });
 
             it('Panel weg -> getrennt, danach wieder verbunden', async function () {

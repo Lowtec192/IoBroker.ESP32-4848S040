@@ -1,0 +1,52 @@
+{
+    "i18n": true,
+    "type": "panel",
+    "items": {
+        "info": {
+            "type": "staticText",
+            "text": "Record this datapoint in the database of the wall panel adapter",
+            "newLine": true,
+            "xs": 12,
+            "sm": 12,
+            "md": 12,
+            "lg": 12,
+            "xl": 12
+        },
+        "mode": {
+            "type": "select",
+            "label": "Record",
+            "options": [
+                {
+                    "label": "every 5 minutes (average)",
+                    "value": "interval"
+                },
+                {
+                    "label": "on every change",
+                    "value": "change"
+                }
+            ],
+            "default": "interval",
+            "defaultFunc": "customObj?.common?.type === 'boolean' ? 'change' : 'interval'",
+            "help": "Measured values: every 5 minutes. Switches: on every change.",
+            "newLine": true,
+            "xs": 12,
+            "sm": 6,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        },
+        "minDelta": {
+            "type": "number",
+            "label": "Minimum change",
+            "help": "smaller changes are not recorded; 0 = all",
+            "min": 0,
+            "default": 0,
+            "hidden": "data.mode !== 'change'",
+            "xs": 12,
+            "sm": 6,
+            "md": 6,
+            "lg": 4,
+            "xl": 4
+        }
+    }
+}
