@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.5.0",
+        "version": "0.5.1",
         "news": {
+            "0.5.1": {
+                "en": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
+                "de": "Diashow: hochgeladene Bilder erscheinen in der Liste, bis 30 MB je Bild (vorher 2 MB), Übersicht der verwendeten und nicht verwendbaren Bilder",
+                "ru": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
+                "pt": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
+                "nl": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
+                "fr": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
+                "it": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
+                "es": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
+                "pl": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
+                "uk": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
+                "zh-cn": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images"
+            },
             "0.5.0": {
                 "en": "Storage in the adapter (panel firmware 0.19.0): automatic backup of the panels, histories in an SQLite database (also for eCharts and scripts), slideshow, event log and firmware updates without SD card; Panda Touch is recognised",
                 "de": "Speicher im Adapter (Panel-Firmware 0.19.0): automatische Sicherung der Panels, Verläufe in einer SQLite-Datenbank (auch für eCharts und Skripte), Diashow, Ereignisprotokoll und Firmware-Updates ohne SD-Karte; Panda Touch wird erkannt",

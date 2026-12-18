@@ -568,19 +568,20 @@
                     "type": "fileSelector",
                     "label": "Images",
                     "objectID": "esp32-4848s040.%INSTANCE%",
-                    "pattern": "diashow/*.{jpg,jpeg,png,JPG,JPEG,PNG}",
+                    "pattern": "diashow/*",
                     "upload": "diashow/",
                     "fileTypes": "image",
                     "refresh": true,
                     "delete": true,
                     "noNone": false,
-                    "help": "Upload by dropping files here, or in the tab Files of the admin: esp32-4848s040.<instance>, folder diashow.",
+                    "help": "Upload with the arrow or by dropping files on the field, up to 30 MB each; the list shows what is stored. Also possible in the tab Files of the admin: esp32-4848s040.<instance>, folder diashow.",
                     "newLine": true,
                     "xs": 12,
                     "sm": 12,
                     "md": 12,
                     "lg": 12,
-                    "xl": 12
+                    "xl": 12,
+                    "maxSize": 31457280
                 },
                 "slidesDir": {
                     "type": "text",
@@ -613,6 +614,20 @@
                     "md": 4,
                     "lg": 3,
                     "xl": 3
+                },
+                "_slidesList": {
+                    "type": "textSendTo",
+                    "container": "html",
+                    "command": "slidesHtml",
+                    "alsoDependsOn": [
+                        "_slides"
+                    ],
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
                 }
             }
         },

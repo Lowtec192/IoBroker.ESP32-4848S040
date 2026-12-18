@@ -1,6 +1,6 @@
 {
   "name": "iobroker.esp32-4848s040",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Bindet GUITION-ESP32-4848S040-Wandpanels und MAX7219-Statusdisplays mit der Firmware von Lowtec192 an ioBroker an",
   "author": {
     "name": "Lowtec",

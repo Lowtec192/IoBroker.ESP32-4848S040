@@ -70,7 +70,7 @@
     "Images for the screensaver \"slideshow\" of the panels (JPEG or PNG). They are stored once here; every panel gets them in its own size. On the panel choose the source ioBroker in the designer.": "Bilder für den Bildschirmschoner „Diashow“ der Panels (JPEG oder PNG). Sie liegen einmal hier, jedes Panel bekommt sie in seiner Größe. Am Panel im Designer als Quelle ioBroker wählen.",
     "Offer images to the panels": "Bilder für die Panels bereitstellen",
     "Images": "Bilder",
-    "Upload by dropping files here, or in the tab Files of the admin: esp32-4848s040.<instance>, folder diashow.": "Hochladen durch Ablegen hier oder im Admin unter „Dateien“: esp32-4848s040.<Instanz>, Ordner diashow.",
+    "Upload with the arrow or by dropping files on the field, up to 30 MB each; the list shows what is stored. Also possible in the tab Files of the admin: esp32-4848s040.<instance>, folder diashow.": "Hochladen mit dem Pfeil oder durch Ablegen auf dem Feld, je Bild bis 30 MB; die Liste zeigt, was gespeichert ist. Geht auch im Admin unter „Dateien“: esp32-4848s040.<Instanz>, Ordner diashow.",
     "Additional folder on the ioBroker computer": "Zusätzlicher Ordner auf dem ioBroker-Rechner",
     "optional, e.g. /mnt/nas/pictures – with subfolders, read only": "optional, z. B. /mnt/nas/bilder – mit Unterordnern, wird nur gelesen",
     "Other aspect ratio": "Anderes Seitenverhältnis",

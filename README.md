@@ -256,6 +256,10 @@ REST (Port 80) nutzt der Adapter beim Panel nur für Systemwerte, Helligkeit, Re
 
 ## Changelog
 
+### 0.5.1 (2026-12-18)
+
+- Diashow: hochgeladene Bilder erscheinen jetzt in der Liste, bis 30 MB je Bild (vorher lehnte der Admin alles über 2 MB ab), dazu eine Übersicht der verwendeten und der nicht verwendbaren Bilder
+
 ### 0.5.0 (2026-12-18)
 
 - Speicher für die Wandpanels ab Panel-Firmware 0.19.0: automatische Sicherung, Verläufe in einer SQLite-Datenbank (Datenquelle für eCharts, `getHistory`), Diashow, Ereignisprotokoll, Firmware-Updates über den Adapter

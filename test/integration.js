@@ -533,6 +533,7 @@ tests.integration(path.join(__dirname, '..'), {
                 const r = await panda.ask({ t: 'iobq', cmd: 'picsave', id: '237' });
                 expect(r.msg).to.match(/picsum-237\.jpg/);
                 await until(async () => panda.offer && panda.offer.slides === 1);
+                expect(await ask('slidesHtml', {})).to.match(/1 Bild für die Panels/).and.match(/<li>picsum-237\.jpg<\/li>/);
                 fresh.emit({ t: 'slideq', w: 480, h: 480 });
                 await until(async () => fresh.slides.length === 1);
                 const d = jpeg.decode(fresh.slides[0]);
