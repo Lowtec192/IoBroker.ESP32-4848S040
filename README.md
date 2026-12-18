@@ -193,6 +193,8 @@ Dazu kennt der Adapter die Nachrichten `enableHistory`, `disableHistory` und `ge
 
 Bilder (JPEG oder PNG) im Reiter *Diashow* oder im Admin unter **Dateien** → `esp32-4848s040.<instanz>` → `diashow` ablegen, dazu auf Wunsch einen Ordner auf dem ioBroker-Rechner angeben (z. B. eine NAS-Freigabe; auch Unterordner). Der Adapter dreht sie nach EXIF, verkleinert sie auf die Bildschirmgröße des Panels und schickt sie einzeln. Am Panel im Designer als Bildschirmschoner „Diashow“ wählen.
 
+Dieselben Bilder lassen sich ab Panel-Firmware 0.19.1 auch als **Hintergrund** verwenden: im Designer unter *Hintergrundbild* → „Aus ioBroker …“. Das Bild wird dabei ins Panel kopiert und bleibt auch ohne ioBroker da.
+
 ### Protokoll
 
 Die Ereignisse aller Panels (Start, WLAN, Bedienungen, Updates …), filterbar nach Panel, Zeitraum und Text. Sie bleiben ein Jahr (einstellbar).
@@ -255,6 +257,10 @@ Der Adapter hält je Gerät eine WebSocket-Verbindung auf Port 81 offen und verb
 REST (Port 80) nutzt der Adapter beim Panel nur für Systemwerte, Helligkeit, Relais, Neustart und Update. Beim Statusdisplay kommt der ganze Zustand aus `GET /api/status`, und Befehle gehen über `/api/cmd`, `/api/text`, `/api/beep`, `/api/timer`, `/api/waste`, `/api/online` und `/api/reboot`. Anfragen an ein Gerät laufen nacheinander, nie gleichzeitig.
 
 ## Changelog
+
+### 0.5.2 (2026-12-18)
+
+- Hintergrundbilder im Designer des Panels aus den Bildern in ioBroker wählen, für alle oder einzelne Seiten (Panel-Firmware 0.19.1)
 
 ### 0.5.1 (2026-12-18)
 

@@ -56,6 +56,8 @@ tests.integration(path.join(__dirname, '..'), {
                     serial: 'beef01',
                     name: 'Küche',
                     board: 'pandatouch',
+                    w: 800,
+                    h: 480,
                     colsMax: 8,
                     ids: ['0_userdata.0.temp', '0_userdata.0.licht'],
                     layout: {
@@ -538,6 +540,25 @@ tests.integration(path.join(__dirname, '..'), {
                 await until(async () => fresh.slides.length === 1);
                 const d = jpeg.decode(fresh.slides[0]);
                 expect([d.width, d.height]).to.deep.equal([480, 480]);
+            });
+
+            it('Speicher: Hintergrundbild aus ioBroker wählen', async function () {
+                this.timeout(25000);
+                const l = await panda.ask({ t: 'iobq', cmd: 'images', q: 'PICSUM' });
+                expect(l.total).to.equal(1);
+                expect(l.list[0].name).to.equal('picsum-237.jpg');
+                expect((await panda.ask({ t: 'iobq', cmd: 'images', q: 'gibtsnicht' })).list).to.deep.equal([]);
+                const key = l.list[0].key;
+                const t = await panda.ask({ t: 'iobq', cmd: 'thumb', key, w: 160, h: 96 });
+                expect(jpeg.decode(Buffer.from(t.img, 'base64')).width).to.equal(160);
+                expect((await panda.ask({ t: 'iobq', cmd: 'bgset', key, dark: 30 })).msg).to.match(/übernommen/);
+                expect((await panda.ask({ t: 'iobq', cmd: 'bgset', key, page: 'kueche' })).msg).to.match(/übernommen/);
+                expect(panda.bgs.map(b => [b.url, b.data.length])).to.deep.equal([
+                    ['/api/bg', 800 * 480 * 2],
+                    ['/api/bgs/kueche', 800 * 480 * 2],
+                ]);
+                expect((await panda.ask({ t: 'iobq', cmd: 'bgset', key, page: '../x' })).error).to.match(/ungültig/);
+                expect((await panda.ask({ t: 'iobq', cmd: 'bgset', key: 'weg' })).error).to.match(/nicht mehr/);
             });
 
             it('Speicher: Firmware aus dem Release, vom Adapter geliefert', async function () {

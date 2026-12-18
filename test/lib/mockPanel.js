@@ -35,6 +35,9 @@ function createMockPanel(opts = {}) {
         secrets: { webPass: 'web-geheim', apiKey: opts.apiKey || '', wifiPass: 'wlan-geheim', menuPin: '1234' },
         files: opts.files || {}, // Pfad -> {data: Buffer, t: s}
         slides: [],
+        bgs: [],
+        w: opts.w,
+        h: opts.h,
         updates: [],
         restarts: 0,
         msgs: [],
@@ -70,6 +73,8 @@ function createMockPanel(opts = {}) {
                 const data = Buffer.from(await f.arrayBuffer());
                 if (url.pathname === '/api/update') {
                     m.updates.push({ name: f.name, data, size: Number(req.headers['x-file-size']) });
+                } else if (url.pathname.startsWith('/api/bg')) {
+                    m.bgs.push({ url: url.pathname, data });
                 } else {
                     m.files[`${q('path') === '/' ? '' : q('path')}/${f.name}`] = { data, t: Math.floor(Date.now() / 1000) };
                 }
@@ -173,7 +178,7 @@ function createMockPanel(opts = {}) {
                     return;
                 }
                 m.clients.add(ws);
-                ws.send(JSON.stringify({ t: 'info', device: 'wandpanel', version: m.version, board: m.board, store: m.store ? 1 : undefined, fresh: m.fresh, name: m.name, serial: m.serial, rev: 1, page: m.page, pages: 3, ids: m.ids, titles: m.titles }));
+                ws.send(JSON.stringify({ t: 'info', device: 'wandpanel', version: m.version, board: m.board, w: m.w, h: m.h, store: m.store ? 1 : undefined, fresh: m.fresh, name: m.name, serial: m.serial, rev: 1, page: m.page, pages: 3, ids: m.ids, titles: m.titles }));
                 ws.send(JSON.stringify(status()));
             } else if (j.t === 'objr' || j.t === 'iobr' || j.t === 'hist') {
                 const w = m.waiting[j.req];

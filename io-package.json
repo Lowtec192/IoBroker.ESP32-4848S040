@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.5.1",
+        "version": "0.5.2",
         "news": {
+            "0.5.2": {
+                "en": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
+                "de": "Hintergrundbilder im Designer des Panels aus ioBroker wählen (Panel-Firmware 0.19.1)",
+                "ru": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
+                "pt": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
+                "nl": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
+                "fr": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
+                "it": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
+                "es": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
+                "pl": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
+                "uk": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)",
+                "zh-cn": "Choose background images from ioBroker in the panel designer (panel firmware 0.19.1)"
+            },
             "0.5.1": {
                 "en": "Slideshow: uploaded images appear in the list, up to 30 MB each (was 2 MB), overview of used and unusable images",
                 "de": "Diashow: hochgeladene Bilder erscheinen in der Liste, bis 30 MB je Bild (vorher 2 MB), Übersicht der verwendeten und nicht verwendbaren Bilder",
