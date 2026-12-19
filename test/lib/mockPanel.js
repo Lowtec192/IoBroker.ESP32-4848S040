@@ -35,6 +35,7 @@ function createMockPanel(opts = {}) {
         secrets: { webPass: 'web-geheim', apiKey: opts.apiKey || '', wifiPass: 'wlan-geheim', menuPin: '1234' },
         files: opts.files || {}, // Pfad -> {data: Buffer, t: s}
         slides: [],
+        tileImgs: [],
         bgs: [],
         w: opts.w,
         h: opts.h,
@@ -78,6 +79,11 @@ function createMockPanel(opts = {}) {
                 } else {
                     m.files[`${q('path') === '/' ? '' : q('path')}/${f.name}`] = { data, t: Math.floor(Date.now() / 1000) };
                 }
+                return send({ ok: true });
+            }
+            if (m.store && url.pathname === '/api/tileimg') {
+                const [magic, n, w, h, cf, tag] = raw.subarray(0, 64).toString('latin1').trim().split(' ');
+                m.tileImgs.push({ magic, n, w, h, cf, tag, data: raw.subarray(64) });
                 return send({ ok: true });
             }
             if (m.store && url.pathname === '/api/slide') {

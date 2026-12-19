@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.5.3",
+        "version": "0.6.0",
         "news": {
+            "0.6.0": {
+                "en": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
+                "de": "Neue Kachel „Bild“ für die Panels: zeigt das Bild aus einem Datenpunkt (Adresse, Datei in ioBroker oder data:-URL), passend verkleinert. Lange Texte unterbrechen die Verbindung nicht mehr",
+                "ru": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
+                "pt": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
+                "nl": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
+                "fr": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
+                "it": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
+                "es": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
+                "pl": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
+                "uk": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
+                "zh-cn": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection"
+            },
             "0.5.3": {
                 "en": "\"Update available\" is now written right after a panel connects and after its update, not only at the next check",
                 "de": "„Update verfügbar“ stimmt jetzt sofort nach dem Verbinden und nach einem Update des Panels, nicht erst nach der nächsten Prüfung",

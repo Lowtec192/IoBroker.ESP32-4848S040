@@ -195,6 +195,18 @@ Bilder (JPEG oder PNG) im Reiter *Diashow* oder im Admin unter **Dateien** → `
 
 Dieselben Bilder lassen sich ab Panel-Firmware 0.19.1 auch als **Hintergrund** verwenden: im Designer unter *Hintergrundbild* → „Aus ioBroker …“. Das Bild wird dabei ins Panel kopiert und bleibt auch ohne ioBroker da.
 
+### Bild-Kacheln
+
+Ab Panel-Firmware 0.25.0. Die Kachel „Bild“ zeigt das Bild, auf das ein Datenpunkt verweist:
+
+| Wert des Datenpunkts | Beispiel |
+|---|---|
+| Adresse | `https://…/bild.png`, auch mit `http://benutzer:passwort@kamera/snapshot.jpg` |
+| Datei in ioBroker | `/vis.0/main/img/grundriss.png` |
+| Bild im Datenpunkt | `data:image/png;base64,…` |
+
+Es gehen JPEG und PNG bis 15 MB (PNG auch mit durchsichtigem Hintergrund), aber kein GIF, WebP oder SVG und keine Videostreams. Geladen wird, sobald das Bild zu sehen ist, bei jeder Änderung des Datenpunkts und auf Wunsch regelmäßig, z. B. für eine Kamera mit fester Adresse. Das Bild holt der ioBroker-Rechner, das Panel braucht also keinen Zugang zum Internet.
+
 ### Protokoll
 
 Die Ereignisse aller Panels (Start, WLAN, Bedienungen, Updates …), filterbar nach Panel, Zeitraum und Text. Sie bleiben ein Jahr (einstellbar).
@@ -257,6 +269,11 @@ Der Adapter hält je Gerät eine WebSocket-Verbindung auf Port 81 offen und verb
 REST (Port 80) nutzt der Adapter beim Panel nur für Systemwerte, Helligkeit, Relais, Neustart und Update. Beim Statusdisplay kommt der ganze Zustand aus `GET /api/status`, und Befehle gehen über `/api/cmd`, `/api/text`, `/api/beep`, `/api/timer`, `/api/waste`, `/api/online` und `/api/reboot`. Anfragen an ein Gerät laufen nacheinander, nie gleichzeitig.
 
 ## Changelog
+
+### 0.6.0 (2026-12-19)
+
+- Neue Kachel „Bild“ (Panel-Firmware 0.25.0): Der Adapter holt das Bild zu einem Datenpunkt, verkleinert es auf die Kachel und schickt es dem Panel
+- Sehr lange Texte (über 2000 Zeichen, z. B. Bilder als `data:`-URL) gehen nur noch gekürzt ans Panel, viele Werte in mehreren Nachrichten. Bisher konnte beides die Verbindung abreißen lassen
 
 ### 0.5.3 (2026-12-18)
 

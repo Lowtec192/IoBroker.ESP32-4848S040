@@ -542,6 +542,75 @@ tests.integration(path.join(__dirname, '..'), {
                 expect([d.width, d.height]).to.deep.equal([480, 480]);
             });
 
+            it('Bild-Kachel: Adresse, data:-URL, Datei, Fehler, gleiches Bild nur einmal', async function () {
+                this.timeout(25000);
+                const { PNG } = require('pngjs');
+                const pic = (w, h, a) => {
+                    const p = new PNG({ width: w, height: h });
+                    for (let i = 0; i < p.data.length; i += 4) {
+                        p.data.set([255, 0, 0, i % 8 ? a : 255], i);
+                    }
+                    return PNG.sync.write(p);
+                };
+                let hits = 0;
+                const srv = require('node:http').createServer((q, r) => {
+                    hits++;
+                    if (q.url !== '/bild.png') {
+                        r.statusCode = 404;
+                        return r.end();
+                    }
+                    r.end(pic(300, 150, 0));
+                });
+                await new Promise(res => srv.listen(0, '127.0.0.1', () => res(undefined)));
+                const port = /** @type {any} */ (srv.address()).port;
+                const id = '0_userdata.0.bild';
+                const set = (val, ms) => new Promise(res => harness.states.setState(id, { val, ack: true }, () => setTimeout(res, ms || 300)));
+                try {
+                    await harness.objects.setObjectAsync(id, {
+                        type: 'state',
+                        common: { name: 'Bild', type: 'string', role: 'url', read: true, write: true },
+                        native: {},
+                    });
+                    expect(panda.offer.img).to.equal(true);
+                    await set(`http://127.0.0.1:${port}/bild.png`);
+                    panda.ids = [...panda.ids, id];
+                    panda.emit({ t: 'ids', ids: panda.ids, titles: panda.titles });
+                    await until(async () => panda.values[id]);
+                    panda.emit({ t: 'imgq', n: 1, id, w: 200, h: 200, fit: 'contain' });
+                    await until(async () => panda.tileImgs.length === 1);
+                    const a = panda.tileImgs[0];
+                    expect(a.magic).to.equal('WPI1');
+                    expect([a.n, a.w, a.h, a.cf, a.data.length]).to.deep.equal(['1', '200', '100', '565a8', 200 * 100 * 3]);
+                    panda.emit({ t: 'imgq', n: 2, id, w: 200, h: 200, fit: 'contain', tag: a.tag });
+                    await until(async () => panda.received.some(m => m.t === 'img' && m.n === 2 && m.same));
+                    expect(panda.tileImgs.length).to.equal(1);
+                    // gleicher Wert noch einmal geschrieben
+                    await set(`http://127.0.0.1:${port}/bild.png`);
+                    await until(async () => panda.received.some(m => m.t === 'img' && m.new && m.id === id));
+                    // data:-URL kommt nur gekürzt als Wert an
+                    const big = `data:image/png;base64,${pic(260, 260, 255).toString('base64')}${' '.repeat(20000)}`;
+                    await set(big);
+                    await until(async () => String(panda.values[id]).startsWith('data:image/png'));
+                    expect(panda.values[id].length).to.be.below(300);
+                    panda.emit({ t: 'imgq', n: 3, id, w: 200, h: 180, fit: 'cover' });
+                    await until(async () => panda.tileImgs.length === 2);
+                    expect(panda.tileImgs[1].cf).to.equal('jpg');
+                    expect([panda.tileImgs[1].w, panda.tileImgs[1].h]).to.deep.equal(['200', '180']);
+                    expect(jpeg.decode(panda.tileImgs[1].data).width).to.equal(200);
+                    const t = await panda.ask({ t: 'iobq', cmd: 'tileimg', id, w: 232, h: 208, fit: 'cover', bg: '#262a33' });
+                    expect(jpeg.decode(Buffer.from(t.img, 'base64')).width).to.equal(232);
+                    await set(`http://127.0.0.1:${port}/weg.png`);
+                    panda.emit({ t: 'imgq', n: 4, id, w: 200, h: 180 });
+                    await until(async () => panda.received.some(m => m.t === 'img' && m.n === 4 && /404/.test(m.error)));
+                    await set('');
+                    panda.emit({ t: 'imgq', n: 5, id, w: 200, h: 180 });
+                    await until(async () => panda.received.some(m => m.t === 'img' && m.n === 5 && m.none));
+                    expect(hits).to.equal(3);
+                } finally {
+                    srv.close();
+                }
+            });
+
             it('Speicher: Hintergrundbild aus ioBroker wählen', async function () {
                 this.timeout(25000);
                 const l = await panda.ask({ t: 'iobq', cmd: 'images', q: 'PICSUM' });
