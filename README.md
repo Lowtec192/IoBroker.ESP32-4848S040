@@ -213,6 +213,8 @@ Die Ereignisse aller Panels (Start, WLAN, Bedienungen, Updates …), filterbar n
 
 ## Beispiele
 
+**Alarmanlage:** fertiges Skript für den JavaScript-Adapter, passend zur Kachel „Alarmanlage“ des Wandpanels: [Anleitung](docs/alarmanlage.md), [Skript](examples/alarmanlage.js).
+
 ```js
 // Klingel: Panel im Flur aufwecken, Meldung zeigen und auf die Kamera-Seite springen
 on({ id: 'hm-rpc.0.klingel.PRESS_SHORT', val: true }, () => {

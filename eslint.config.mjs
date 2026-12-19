@@ -18,7 +18,8 @@ export default [
             'admin/admin.d.ts',
             'admin/blockly.js',
             '**/adapter-config.d.ts',
-            'widgets/**/*.js'
+            'widgets/**/*.js',
+            'examples/', // Skripte für den JavaScript-Adapter, dessen Funktionen kennt eslint nicht
         ],
     },
     {
