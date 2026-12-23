@@ -28,6 +28,7 @@ const { toPanel, fromPanel, safeId } = require('./lib/convert');
 const { MatrixSync, cleanParams } = require('./lib/matrix');
 const { SdDevice } = require('./lib/statusdisplay');
 const { Storage } = require('./lib/storage');
+const { Scheduler, extract: schedExtract } = require('./lib/scheduler');
 
 const SLEEP = { 0: 'an', 1: 'gedimmt', 2: 'aus' };
 const BOARDS = { '4848s040': 'ESP32-4848S040', pandatouch: 'BigTreeTech Panda Touch' };
@@ -64,6 +65,11 @@ const BASE_OBJECTS = {
     'info.updateAvailable': st('boolean', 'indicator.maintenance', 'Neue Firmware auf GitHub'),
     'info.latestVersion': st('string', 'text', 'Neueste Firmware auf GitHub'),
     'info.lastError': st('string', 'text', 'Letzter Fehler'),
+    'info.schedules': st(
+        'string',
+        'json',
+        'Zeitpläne der Kacheln (vom Adapter ausgeführt, auch wenn das Panel aus ist)',
+    ),
     'info.datapoints': st('number', 'value', 'Abonnierte Datenpunkte'),
     control: { type: 'channel', common: { name: 'Steuerung' }, native: {} },
     'control.brightness': st('number', 'level.dimmer', 'Helligkeit', {
@@ -147,9 +153,16 @@ class Esp324848s040 extends utils.Adapter {
         this.stopped = false;
         /** @type {Storage|null} */
         this.store = null;
+        /** @type {Scheduler|null} */
+        this.sched = null;
+        /** @type {Map<string, string>} Zeitpläne je Panel, wie gespeichert */
+        this.schedJson = new Map();
         this.on('ready', this.onReady.bind(this));
         this.on('stateChange', this.onStateChange.bind(this));
         this.on('objectChange', (id, obj) => {
+            if (id === 'system.config' && obj && this.sched) {
+                this.sched.setLocation(obj.common && obj.common.latitude, obj.common && obj.common.longitude);
+            }
             if (this.store) {
                 this.store.onObjectChange(id, obj);
             }
@@ -165,6 +178,7 @@ class Esp324848s040 extends utils.Adapter {
         const store = new Storage(this);
         await store.start().catch(e => this.log.error(`Speicher: ${e.message}`));
         this.store = store;
+        await this.schedSetup().catch(e => this.log.warn(`Zeitpläne: ${e.message}`));
         /** @type {any[]} */
         const all = Array.isArray(cfg.panels) ? cfg.panels : [];
         const rows = all.filter(r => r && r.enabled !== false && String(r.host || '').trim());
@@ -314,6 +328,7 @@ class Esp324848s040 extends utils.Adapter {
                 if (this.store) {
                     await this.store.connected(c, m);
                 }
+                this.schedSync(c).catch(e => this.log.warn(`${label()}: Zeitpläne – ${e.message}`));
             } catch (e) {
                 this.log.error(`${label()}: ${e.message}`);
             }
@@ -326,6 +341,9 @@ class Esp324848s040 extends utils.Adapter {
                 c.fresh = false; // es gibt jetzt ein eigenes Layout
                 await this.store.syncCharts(c);
                 this.store.backupSoon(c, 10000);
+            }
+            if (c.type === 'wandpanel') {
+                this.schedSync(c).catch(e => this.log.warn(`${label()}: Zeitpläne – ${e.message}`));
             }
         });
         p.on('set', (id, val) =>
@@ -378,6 +396,108 @@ class Esp324848s040 extends utils.Adapter {
                 this.setLastError(c, msg);
             }
         });
+    }
+
+    // ---------------- Zeitpläne (lib/scheduler.js) ----------------
+
+    /** Zeitpläne laden (auch von Panels, die gerade aus sind) und die Minutenprüfung starten */
+    async schedSetup() {
+        this.sched = new Scheduler({
+            log: this.log,
+            write: (serial, plan, id, val) => this.schedWrite(serial, id, val),
+            changed: serial => this.schedSend(serial),
+        });
+        const cfg = await this.getForeignObjectAsync('system.config').catch(() => null);
+        this.sched.setLocation(cfg && cfg.common && cfg.common.latitude, cfg && cfg.common && cfg.common.longitude);
+        const devs = await this.getDevicesAsync().catch(() => []);
+        let n = 0;
+        for (const d of devs) {
+            const serial = d._id.slice(this.namespace.length + 1);
+            const st = await this.getStateAsync(`${serial}.info.schedules`).catch(() => null);
+            if (!st || typeof st.val !== 'string' || !st.val) {
+                continue;
+            }
+            try {
+                const plans = JSON.parse(st.val);
+                if (Array.isArray(plans) && plans.length) {
+                    this.sched.set(serial, plans);
+                    this.schedJson.set(serial, st.val);
+                    n += plans.length;
+                }
+            } catch {
+                // kaputter Stand: kommt beim nächsten Verbinden neu
+            }
+        }
+        if (n) {
+            this.log.info(
+                `Zeitpläne: ${n} geladen${this.sched.loc ? '' : ' (Standort fehlt in den Systemeinstellungen – Sonnenzeiten aus)'}`,
+            );
+        }
+        this.sched.start();
+    }
+
+    /**
+     * Zeitpläne aus dem Layout des Panels übernehmen
+     *
+     * @param {any} c Kontext
+     */
+    async schedSync(c) {
+        if (!this.sched || c.type !== 'wandpanel' || !c.serial) {
+            return;
+        }
+        const layout = await c.panel.rest('/api/layout');
+        const plans = schedExtract(layout);
+        const json = JSON.stringify(plans);
+        const sched = this.sched;
+        if (json !== (this.schedJson.get(c.serial) || '[]')) {
+            this.schedJson.set(c.serial, json);
+            await this.setStateAsync(`${c.serial}.info.schedules`, json, true);
+            this.log.info(`${c.label()}: ${plans.length} Zeitplan/-pläne übernommen`);
+        }
+        sched.set(c.serial, plans);
+        this.schedSend(c.serial);
+    }
+
+    /**
+     * Nächste Schaltzeiten ans Panel (falls verbunden)
+     *
+     * @param {string} serial Panel
+     */
+    schedSend(serial) {
+        const c = this.ctx.find(x => x.serial === serial && x.panel.connected);
+        if (c && this.sched) {
+            c.panel.send(this.sched.message(serial));
+        }
+    }
+
+    /**
+     * Schaltbefehl eines Zeitplans
+     *
+     * @param {string} serial Panel
+     * @param {string} id Datenpunkt oder relay:N
+     * @param {string} text Wert wie vom Panel
+     */
+    async schedWrite(serial, id, text) {
+        if (id.startsWith('relay:')) {
+            const c = this.ctx.find(x => x.serial === serial && x.panel.connected);
+            if (!c) {
+                throw new Error('Relais am Panel – Panel ist nicht verbunden');
+            }
+            c.panel.send({ t: 'val', id, val: text });
+            return;
+        }
+        const common = await this.getObjectCommon(id);
+        if (!common) {
+            throw new Error('Datenpunkt existiert nicht');
+        }
+        if (common.write === false) {
+            throw new Error('Datenpunkt ist schreibgeschützt (common.write = false)');
+        }
+        const r = fromPanel(text, common);
+        if (!r.ok) {
+            throw new Error(r.error);
+        }
+        await this.setForeignStateAsync(id, r.val, false);
     }
 
     /**
@@ -1469,6 +1589,9 @@ class Esp324848s040 extends utils.Adapter {
             }
             if (this.store) {
                 this.store.stop();
+            }
+            if (this.sched) {
+                this.sched.stop();
             }
             callback();
         } catch {

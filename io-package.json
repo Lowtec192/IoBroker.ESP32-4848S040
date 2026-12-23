@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.6.0",
+        "version": "0.7.0",
         "news": {
+            "0.7.0": {
+                "en": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
+                "de": "Zeitpläne der Kacheln ausführen (Panel-Firmware 0.26.0): Uhrzeit oder Sonnenauf-/-untergang je Wochentag; der Adapter schaltet auch, wenn das Panel aus ist, und meldet die nächsten Schaltzeiten ans Panel. Neu: info.schedules",
+                "ru": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
+                "pt": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
+                "nl": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
+                "fr": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
+                "it": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
+                "es": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
+                "pl": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
+                "uk": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
+                "zh-cn": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules"
+            },
             "0.6.0": {
                 "en": "New tile \"Picture\" for the panels: shows the picture from a datapoint (web address, file in ioBroker or data URL), scaled to the tile. Long texts no longer break the connection",
                 "de": "Neue Kachel „Bild“ für die Panels: zeigt das Bild aus einem Datenpunkt (Adresse, Datei in ioBroker oder data:-URL), passend verkleinert. Lange Texte unterbrechen die Verbindung nicht mehr",

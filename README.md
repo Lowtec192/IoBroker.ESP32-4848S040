@@ -110,6 +110,7 @@ Je Gerät unter `esp32-4848s040.<instanz>.<seriennummer>` (letzte 3 Byte der MAC
 | `control.backlight` | number | aktuelle Beleuchtung in % |
 | `control.wake` | button | Bildschirm aufwecken |
 | `control.palm` | boolean | 1 s lang `true`, wenn jemand mit der flachen Hand auf das Panel drückt |
+| `info.schedules` | string (JSON) | Zeitpläne der Kacheln, wie sie der Adapter ausführt (siehe *Zeitpläne*) |
 | `info.lastPalm` | number | Zeitpunkt der letzten Patsch-Geste |
 | `control.toast` | string (rw) | Text kurz auf dem Panel einblenden |
 | `control.backup` | button | Panel jetzt im Adapter sichern |
@@ -207,6 +208,12 @@ Ab Panel-Firmware 0.25.0. Die Kachel „Bild“ zeigt das Bild, auf das ein Date
 
 Es gehen JPEG und PNG bis 15 MB (PNG auch mit durchsichtigem Hintergrund), aber kein GIF, WebP oder SVG und keine Videostreams. Geladen wird, sobald das Bild zu sehen ist, bei jeder Änderung des Datenpunkts und auf Wunsch regelmäßig, z. B. für eine Kamera mit fester Adresse. Das Bild holt der ioBroker-Rechner, das Panel braucht also keinen Zugang zum Internet.
 
+### Zeitpläne
+
+Ab Panel-Firmware 0.26.0. Schalter, Taster, Szenen, Schieberegler, Rollläden, Thermostate und Farbkreise bekommen einen Zeitplan – im Designer bei der Kachel oder am Panel durch langes Drücken auf die Kachel. Je Kachel bis zu 8 Regeln: Wochentage, Uhrzeit oder Sonnenauf-/-untergang mit Versatz, dazu was passieren soll (an, aus, auslösen, auf, ab, ein Wert oder eine Farbe). Die Kachel „Zeitschaltuhr“ zeigt die nächsten Schaltungen; antippen öffnet die Übersicht zum Ein- und Ausschalten und Bearbeiten.
+
+**Geschaltet wird im Adapter.** Er holt sich die Pläne aus dem Layout des Panels, sobald es sich verbindet oder das Layout ändert, und speichert sie in `info.schedules`. So schaltet er auch, wenn das Panel aus oder nicht erreichbar ist, und auch nach einem Neustart des Adapters. Doppelt geschaltet wird nie, weil das Panel selbst keine Zeitpläne ausführt. Die nächsten Schaltzeiten schickt der Adapter ans Panel. Sonnenzeiten berechnet er nach dem Standort in den ioBroker-Systemeinstellungen (Breite/Länge); fehlt der Standort, schalten nur die Regeln mit Uhrzeit. Jede Schaltung steht im Log, abgelehnte Befehle als Warnung. Schaltzeiten, die in eine Pause des Adapters fallen, werden nicht nachgeholt.
+
 ### Protokoll
 
 Die Ereignisse aller Panels (Start, WLAN, Bedienungen, Updates …), filterbar nach Panel, Zeitraum und Text. Sie bleiben ein Jahr (einstellbar).
@@ -271,6 +278,10 @@ Der Adapter hält je Gerät eine WebSocket-Verbindung auf Port 81 offen und verb
 REST (Port 80) nutzt der Adapter beim Panel nur für Systemwerte, Helligkeit, Relais, Neustart und Update. Beim Statusdisplay kommt der ganze Zustand aus `GET /api/status`, und Befehle gehen über `/api/cmd`, `/api/text`, `/api/beep`, `/api/timer`, `/api/waste`, `/api/online` und `/api/reboot`. Anfragen an ein Gerät laufen nacheinander, nie gleichzeitig.
 
 ## Changelog
+
+### 0.7.0 (2026-12-23)
+
+- Zeitpläne der Kacheln ausführen (Panel-Firmware 0.26.0): Uhrzeit oder Sonnenauf-/-untergang je Wochentag; der Adapter schaltet auch, wenn das Panel aus ist, und meldet die nächsten Schaltzeiten ans Panel. Neu: `info.schedules`
 
 ### 0.6.0 (2026-12-19)
 
