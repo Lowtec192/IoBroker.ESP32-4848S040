@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.7.0",
+        "version": "0.7.1",
         "news": {
+            "0.7.1": {
+                "en": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
+                "de": "Neuer Reiter „Zeitpläne“ in den Adapter-Einstellungen: alle Zeitpläne der Panels mit Regeln, Zustand und nächster Schaltung",
+                "ru": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
+                "pt": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
+                "nl": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
+                "fr": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
+                "it": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
+                "es": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
+                "pl": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
+                "uk": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
+                "zh-cn": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time"
+            },
             "0.7.0": {
                 "en": "Run the schedules of the panel tiles (panel firmware 0.26.0): time of day or sunrise/sunset per weekday; the adapter switches even while the panel is off and reports the next switching times to the panel. New: info.schedules",
                 "de": "Zeitpläne der Kacheln ausführen (Panel-Firmware 0.26.0): Uhrzeit oder Sonnenauf-/-untergang je Wochentag; der Adapter schaltet auch, wenn das Panel aus ist, und meldet die nächsten Schaltzeiten ans Panel. Neu: info.schedules",

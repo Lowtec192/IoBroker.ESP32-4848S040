@@ -93,5 +93,7 @@
     "on every change": "on every change",
     "Measured values: every 5 minutes. Switches: on every change.": "Measured values: every 5 minutes. Switches: on every change.",
     "Minimum change": "Minimum change",
-    "smaller changes are not recorded; 0 = all": "smaller changes are not recorded; 0 = all"
+    "smaller changes are not recorded; 0 = all": "smaller changes are not recorded; 0 = all",
+    "Schedules": "Schedules",
+    "Schedules of the panel tiles. They are created on the panel (long press on a tile) or in the designer of the panel web interface and are executed here by the adapter, also while the panel is off. Sunrise/sunset times use the location from the ioBroker system settings.": "Schedules of the panel tiles. They are created on the panel (long press on a tile) or in the designer of the panel web interface and are executed here by the adapter, also while the panel is off. Sunrise/sunset times use the location from the ioBroker system settings."
 }

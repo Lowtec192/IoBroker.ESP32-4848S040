@@ -539,6 +539,33 @@
                 }
             }
         },
+        "tabSched": {
+            "type": "panel",
+            "label": "Schedules",
+            "items": {
+                "schedInfo": {
+                    "type": "staticText",
+                    "text": "Schedules of the panel tiles. They are created on the panel (long press on a tile) or in the designer of the panel web interface and are executed here by the adapter, also while the panel is off. Sunrise/sunset times use the location from the ioBroker system settings.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                },
+                "_sched": {
+                    "type": "textSendTo",
+                    "container": "html",
+                    "command": "schedHtml",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
+                    "xl": 12
+                }
+            }
+        },
         "tabSlides": {
             "type": "panel",
             "label": "Slideshow",

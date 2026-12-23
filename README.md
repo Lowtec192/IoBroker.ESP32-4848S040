@@ -212,7 +212,7 @@ Es gehen JPEG und PNG bis 15 MB (PNG auch mit durchsichtigem Hintergrund), aber 
 
 Ab Panel-Firmware 0.26.0. Schalter, Taster, Szenen, Schieberegler, Rollläden, Thermostate und Farbkreise bekommen einen Zeitplan – im Designer bei der Kachel oder am Panel durch langes Drücken auf die Kachel. Je Kachel bis zu 8 Regeln: Wochentage, Uhrzeit oder Sonnenauf-/-untergang mit Versatz, dazu was passieren soll (an, aus, auslösen, auf, ab, ein Wert oder eine Farbe). Die Kachel „Zeitschaltuhr“ zeigt die nächsten Schaltungen; antippen öffnet die Übersicht zum Ein- und Ausschalten und Bearbeiten.
 
-**Geschaltet wird im Adapter.** Er holt sich die Pläne aus dem Layout des Panels, sobald es sich verbindet oder das Layout ändert, und speichert sie in `info.schedules`. So schaltet er auch, wenn das Panel aus oder nicht erreichbar ist, und auch nach einem Neustart des Adapters. Doppelt geschaltet wird nie, weil das Panel selbst keine Zeitpläne ausführt. Die nächsten Schaltzeiten schickt der Adapter ans Panel. Sonnenzeiten berechnet er nach dem Standort in den ioBroker-Systemeinstellungen (Breite/Länge); fehlt der Standort, schalten nur die Regeln mit Uhrzeit. Jede Schaltung steht im Log, abgelehnte Befehle als Warnung. Schaltzeiten, die in eine Pause des Adapters fallen, werden nicht nachgeholt.
+**Geschaltet wird im Adapter.** Er holt sich die Pläne aus dem Layout des Panels, sobald es sich verbindet oder das Layout ändert, und speichert sie in `info.schedules`. So schaltet er auch, wenn das Panel aus oder nicht erreichbar ist, und auch nach einem Neustart des Adapters. Doppelt geschaltet wird nie, weil das Panel selbst keine Zeitpläne ausführt. Die nächsten Schaltzeiten schickt der Adapter ans Panel. Sonnenzeiten berechnet er nach dem Standort in den ioBroker-Systemeinstellungen (Breite/Länge); fehlt der Standort, schalten nur die Regeln mit Uhrzeit. Jede Schaltung steht im Log, abgelehnte Befehle als Warnung. Eine Übersicht aller Zeitpläne mit der nächsten Schaltung zeigt der Reiter **Zeitpläne** in den Adapter-Einstellungen. Schaltzeiten, die in eine Pause des Adapters fallen, werden nicht nachgeholt.
 
 ### Protokoll
 
@@ -278,6 +278,10 @@ Der Adapter hält je Gerät eine WebSocket-Verbindung auf Port 81 offen und verb
 REST (Port 80) nutzt der Adapter beim Panel nur für Systemwerte, Helligkeit, Relais, Neustart und Update. Beim Statusdisplay kommt der ganze Zustand aus `GET /api/status`, und Befehle gehen über `/api/cmd`, `/api/text`, `/api/beep`, `/api/timer`, `/api/waste`, `/api/online` und `/api/reboot`. Anfragen an ein Gerät laufen nacheinander, nie gleichzeitig.
 
 ## Changelog
+
+### 0.7.1 (2026-12-23)
+
+- Neuer Reiter **Zeitpläne** in den Adapter-Einstellungen: alle Zeitpläne der Panels mit Regeln, Zustand und nächster Schaltung (die als Nächstes fällige Regel fett)
 
 ### 0.7.0 (2026-12-23)
 

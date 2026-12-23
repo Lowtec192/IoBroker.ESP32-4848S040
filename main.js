@@ -28,7 +28,7 @@ const { toPanel, fromPanel, safeId } = require('./lib/convert');
 const { MatrixSync, cleanParams } = require('./lib/matrix');
 const { SdDevice } = require('./lib/statusdisplay');
 const { Storage } = require('./lib/storage');
-const { Scheduler, extract: schedExtract } = require('./lib/scheduler');
+const { Scheduler, extract: schedExtract, html: schedHtml } = require('./lib/scheduler');
 
 const SLEEP = { 0: 'an', 1: 'gedimmt', 2: 'aus' };
 const BOARDS = { '4848s040': 'ESP32-4848S040', pandatouch: 'BigTreeTech Panda Touch' };
@@ -468,6 +468,25 @@ class Esp324848s040 extends utils.Adapter {
         if (c && this.sched) {
             c.panel.send(this.sched.message(serial));
         }
+    }
+
+    /** @returns {Promise<string>} Tabelle aller Zeitpläne für den Admin */
+    async schedHtmlText() {
+        if (!this.sched) {
+            return 'Zeitpläne nicht verfügbar – siehe Log.';
+        }
+        /** @type {Record<string, string>} */
+        const names = {};
+        for (const d of await this.getDevicesAsync().catch(() => [])) {
+            const n = d.common && d.common.name;
+            names[d._id.slice(this.namespace.length + 1)] =
+                typeof n === 'object' && n ? n.de || n.en || '' : String(n || '');
+        }
+        const sched = this.sched;
+        return schedHtml(sched, serial => {
+            const c = this.ctx.find(x => x.serial === serial);
+            return { name: names[serial] || (c && c.label()) || serial, online: !!(c && c.panel.connected) };
+        });
     }
 
     /**
@@ -1374,6 +1393,10 @@ class Esp324848s040 extends utils.Adapter {
             const own = this.store ? this.store.message(obj.command, obj.message) : undefined;
             if (own !== undefined) {
                 reply(await own);
+                return;
+            }
+            if (obj.command === 'schedHtml') {
+                reply(await this.schedHtmlText());
                 return;
             }
             if (obj.command === 'discover') {
