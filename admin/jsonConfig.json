@@ -562,7 +562,109 @@
                     "sm": 12,
                     "md": 12,
                     "lg": 12,
+                    "xl": 12,
+                    "alsoDependsOn": [
+                        "_schedPick"
+                    ]
+                },
+                "schedActHdr": {
+                    "type": "header",
+                    "text": "Emergency level",
+                    "size": 3,
+                    "newLine": true
+                },
+                "schedActInfo": {
+                    "type": "staticText",
+                    "text": "If a panel breaks, the adapter keeps running its schedules. Here they can be locked in the adapter – this works without the panel and also via the datapoints <serial>.schedules.enabled (all) and <serial>.schedules.<id>.enabled (single schedule), e.g. from scripts or a visualisation.",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 12,
+                    "lg": 12,
                     "xl": 12
+                },
+                "_schedPick": {
+                    "type": "selectSendTo",
+                    "label": "Schedule",
+                    "command": "schedList",
+                    "jsonData": "{}",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 12,
+                    "md": 6,
+                    "lg": 6,
+                    "xl": 4
+                },
+                "_schedOff": {
+                    "type": "sendTo",
+                    "command": "schedAction",
+                    "label": "Lock in adapter",
+                    "jsonData": "{\"key\":\"${data._schedPick}\",\"act\":\"off\"}",
+                    "variant": "contained",
+                    "showProcess": true,
+                    "disabled": "!data._schedPick",
+                    "newLine": true,
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 3,
+                    "lg": 3,
+                    "xl": 2
+                },
+                "_schedOn": {
+                    "type": "sendTo",
+                    "command": "schedAction",
+                    "label": "Unlock in adapter",
+                    "jsonData": "{\"key\":\"${data._schedPick}\",\"act\":\"on\"}",
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "disabled": "!data._schedPick",
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 3,
+                    "lg": 3,
+                    "xl": 2
+                },
+                "_schedDel": {
+                    "type": "sendTo",
+                    "command": "schedAction",
+                    "label": "Delete from panel",
+                    "jsonData": "{\"key\":\"${data._schedPick}\",\"act\":\"delete\"}",
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "disabled": "!data._schedPick",
+                    "confirm": {
+                        "type": "warning",
+                        "title": "Delete schedule",
+                        "text": "The schedule is removed from the layout of the panel (the panel must be connected).",
+                        "ok": "Delete",
+                        "cancel": "Cancel"
+                    },
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 3,
+                    "lg": 3,
+                    "xl": 2
+                },
+                "_schedForget": {
+                    "type": "sendTo",
+                    "command": "schedAction",
+                    "label": "Forget stored schedules",
+                    "jsonData": "{\"key\":\"${data._schedPick}\",\"act\":\"forget\"}",
+                    "variant": "outlined",
+                    "showProcess": true,
+                    "disabled": "!data._schedPick || data._schedPick.includes('/')",
+                    "confirm": {
+                        "type": "warning",
+                        "title": "Forget stored schedules",
+                        "text": "The adapter forgets all stored schedules of this panel and no longer switches anything for it – e.g. when the panel is broken or replaced. If the panel connects again, its schedules are taken over again.",
+                        "ok": "Forget",
+                        "cancel": "Cancel"
+                    },
+                    "xs": 12,
+                    "sm": 6,
+                    "md": 3,
+                    "lg": 3,
+                    "xl": 2
                 }
             }
         },

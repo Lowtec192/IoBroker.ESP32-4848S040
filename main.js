@@ -30,6 +30,12 @@ const { SdDevice } = require('./lib/statusdisplay');
 const { Storage } = require('./lib/storage');
 const { Scheduler, extract: schedExtract, html: schedHtml } = require('./lib/scheduler');
 
+/**
+ * @param {string} sid Kennung eines Zeitplans
+ * @returns {string} als Teil einer Objekt-ID
+ */
+const schedId = sid => String(sid).replace(/[^A-Za-z0-9_-]/g, '_');
+
 const SLEEP = { 0: 'an', 1: 'gedimmt', 2: 'aus' };
 const BOARDS = { '4848s040': 'ESP32-4848S040', pandatouch: 'BigTreeTech Panda Touch' };
 const TYPES = { wandpanel: 'Wandpanel', statusdisplay: 'Statusdisplay' };
@@ -433,6 +439,14 @@ class Esp324848s040 extends utils.Adapter {
                 `Zeitpläne: ${n} geladen${this.sched.loc ? '' : ' (Standort fehlt in den Systemeinstellungen – Sonnenzeiten aus)'}`,
             );
         }
+        await this.subscribeStatesAsync('*.schedules.*');
+        for (const [serial, plans] of this.sched.plans) {
+            await this.schedObjects(serial, plans).catch(e => this.log.warn(`Zeitpläne ${serial}: ${e.message}`));
+        }
+        const off = this.sched.off.size;
+        if (off) {
+            this.log.info(`Zeitpläne: ${off}× im Adapter gesperrt (Notfallebene)`);
+        }
         this.sched.start();
     }
 
@@ -455,7 +469,118 @@ class Esp324848s040 extends utils.Adapter {
             this.log.info(`${c.label()}: ${plans.length} Zeitplan/-pläne übernommen`);
         }
         sched.set(c.serial, plans);
+        await this.schedObjects(c.serial, plans);
         this.schedSend(c.serial);
+    }
+
+    /**
+     * Datenpunkte der Notfallebene: <serial>.schedules.enabled (alle) und je Plan .<sid>.enabled / .next.
+     * Die Sperren gelten im Adapter, unabhängig vom Panel – auch wenn es kaputt oder aus ist.
+     *
+     * @param {string} serial Panel
+     * @param {any[]} plans Pläne
+     */
+    async schedObjects(serial, plans) {
+        const sched = this.sched;
+        if (!sched) {
+            return;
+        }
+        const base = `${serial}.schedules`;
+        await this.extendObjectAsync(base, {
+            type: 'channel',
+            common: { name: 'Zeitpläne (im Adapter ausgeführt)' },
+            native: {},
+        });
+        await this.setObjectNotExistsAsync(`${base}.enabled`, {
+            type: 'state',
+            common: {
+                name: 'Zeitpläne dieses Panels ausführen (false = Notfall-Sperre, wirkt auch ohne Panel)',
+                type: 'boolean',
+                role: 'switch.enable',
+                read: true,
+                write: true,
+                def: true,
+            },
+            native: {},
+        });
+        const all = await this.getStateAsync(`${base}.enabled`);
+        if (!all || all.val === null || all.val === undefined) {
+            await this.setStateAsync(`${base}.enabled`, true, true);
+        }
+        sched.setOff(serial, undefined, !!all && all.val === false);
+        const keep = new Set();
+        for (const plan of plans) {
+            const id = `${base}.${schedId(plan.sid)}`;
+            keep.add(id);
+            await this.extendObjectAsync(id, {
+                type: 'channel',
+                common: { name: `${plan.label}${plan.page ? ` (Seite ${plan.page})` : ' (Schnellmenü)'}` },
+                native: { sid: plan.sid },
+            });
+            await this.setObjectNotExistsAsync(`${id}.enabled`, {
+                type: 'state',
+                common: {
+                    name: 'Zeitplan ausführen (false = im Adapter gesperrt, wirkt auch ohne Panel)',
+                    type: 'boolean',
+                    role: 'switch.enable',
+                    read: true,
+                    write: true,
+                    def: true,
+                },
+                native: {},
+            });
+            await this.setObjectNotExistsAsync(`${id}.next`, {
+                type: 'state',
+                common: { name: 'Nächste Schaltung', type: 'number', role: 'date', read: true, write: false },
+                native: {},
+            });
+            const en = await this.getStateAsync(`${id}.enabled`);
+            if (!en || en.val === null || en.val === undefined) {
+                await this.setStateAsync(`${id}.enabled`, true, true);
+            }
+            sched.setOff(serial, plan.sid, !!en && en.val === false);
+        }
+        // Pläne, die es im Layout nicht mehr gibt
+        const chans = await this.getChannelsOfAsync(base).catch(() => []);
+        for (const ch of chans) {
+            const rel = ch._id.slice(this.namespace.length + 1);
+            if (!keep.has(rel)) {
+                const sid = ch.native && ch.native.sid;
+                if (sid) {
+                    sched.setOff(serial, sid, false);
+                }
+                await this.delObjectAsync(rel, { recursive: true });
+            }
+        }
+    }
+
+    /**
+     * Schreiben auf <serial>.schedules[.<sid>].enabled
+     *
+     * @param {string} serial Panel
+     * @param {string|undefined} idPart Plan-ID im Objektbaum, ohne = alle
+     * @param {ioBroker.State} state Zustand
+     */
+    async schedEnable(serial, idPart, state) {
+        const sched = this.sched;
+        if (!sched) {
+            return;
+        }
+        const on = state.val === true || state.val === 1 || state.val === 'true';
+        let sid;
+        let label = 'alle Zeitpläne';
+        if (idPart !== undefined) {
+            const plan = (sched.plans.get(serial) || []).find(p => schedId(p.sid) === idPart);
+            if (!plan) {
+                throw new Error('Zeitplan unbekannt');
+            }
+            sid = plan.sid;
+            label = `„${plan.label}“`;
+        }
+        sched.setOff(serial, sid, !on);
+        await this.setStateAsync(`${serial}.schedules${idPart !== undefined ? `.${idPart}` : ''}.enabled`, on, true);
+        this.log.info(`Zeitpläne ${serial}: ${label} im Adapter ${on ? 'freigegeben' : 'gesperrt'}`);
+        this.schedSend(serial);
     }
 
     /**
@@ -464,17 +589,129 @@ class Esp324848s040 extends utils.Adapter {
      * @param {string} serial Panel
      */
     schedSend(serial) {
+        if (!this.sched) {
+            return;
+        }
+        const m = this.sched.message(serial);
         const c = this.ctx.find(x => x.serial === serial && x.panel.connected);
-        if (c && this.sched) {
-            c.panel.send(this.sched.message(serial));
+        if (c) {
+            c.panel.send(m);
+        }
+        for (const plan of this.sched.plans.get(serial) || []) {
+            const n = m.n[plan.sid];
+            this.setStateChangedAsync(
+                `${serial}.schedules.${schedId(plan.sid)}.next`,
+                n ? n.ts * 1000 : null,
+                true,
+            ).catch(() => undefined);
         }
     }
 
-    /** @returns {Promise<string>} Tabelle aller Zeitpläne für den Admin */
-    async schedHtmlText() {
-        if (!this.sched) {
-            return 'Zeitpläne nicht verfügbar – siehe Log.';
+    /**
+     * Admin, Reiter „Zeitpläne“: Auswahlliste und Knöpfe
+     *
+     * @param {string} cmd schedList | schedAction
+     * @param {any} m {key: "serial" oder "serial/sid", act: off|on|delete|forget}
+     * @returns {Promise<any>} Liste bzw. {result}/{error}
+     */
+    async schedAdmin(cmd, m) {
+        const sched = this.sched;
+        if (!sched) {
+            return cmd === 'schedList' ? [] : { error: 'Zeitpläne nicht verfügbar – siehe Log' };
         }
+        const names = await this.deviceNames();
+        const name = serial => names[serial] || serial;
+        if (cmd === 'schedList') {
+            const out = [];
+            for (const [serial, plans] of sched.plans) {
+                if (!plans.length) {
+                    continue;
+                }
+                out.push({ value: serial, label: `${name(serial)} – alle Zeitpläne (${plans.length})` });
+                for (const p of plans) {
+                    out.push({
+                        value: `${serial}/${p.sid}`,
+                        label: `${name(serial)} – ${p.label}${p.page ? ` (Seite ${p.page})` : ' (Schnellmenü)'}`,
+                    });
+                }
+            }
+            return out;
+        }
+        const key = String(m.key || '');
+        const [serial, sid] = key.split('/');
+        const plans = sched.plans.get(serial);
+        if (!serial || !plans) {
+            return { error: 'Bitte oben einen Zeitplan oder ein Panel wählen' };
+        }
+        const plan = sid ? plans.find(p => p.sid === sid) : undefined;
+        if (sid && !plan) {
+            return { error: 'Zeitplan gibt es nicht mehr – Reiter neu öffnen' };
+        }
+        const what = plan ? `„${plan.label}“` : `alle Zeitpläne von ${name(serial)}`;
+        const idPart = plan ? `.${schedId(plan.sid)}` : '';
+        switch (m.act) {
+            case 'off':
+            case 'on':
+                await this.schedEnable(
+                    serial,
+                    plan ? schedId(plan.sid) : undefined,
+                    /** @type {any} */ ({ val: m.act === 'on' }),
+                );
+                return {
+                    result: `${what} im Adapter ${m.act === 'on' ? 'freigegeben' : 'gesperrt'} (${serial}.schedules${idPart}.enabled)`,
+                };
+            case 'delete': {
+                const c = this.ctx.find(x => x.serial === serial && x.panel.connected);
+                if (!c) {
+                    return {
+                        error: 'Panel ist nicht verbunden – löschen geht nur über das Panel. Im Notfall stattdessen „Im Adapter sperren“ oder „Gespeicherte Zeitpläne vergessen“.',
+                    };
+                }
+                const layout = await c.panel.rest('/api/layout');
+                let n = 0;
+                const tiles = [
+                    ...(layout.pages || []).flatMap(p => p.tiles || []),
+                    ...((layout.quick && layout.quick.tiles) || []),
+                ];
+                for (const t of tiles) {
+                    if (t && t.sched && (!plan || t.sched.sid === plan.sid)) {
+                        delete t.sched;
+                        n++;
+                    }
+                }
+                if (!n) {
+                    return { error: 'Im Layout des Panels nicht gefunden' };
+                }
+                await c.panel.rest('/api/layout', layout);
+                this.log.info(`${c.label()}: ${what} aus dem Layout gelöscht (Admin)`);
+                await this.schedSync(c);
+                return { result: `${what} gelöscht` };
+            }
+            case 'forget': {
+                sched.remove(serial);
+                this.schedJson.delete(serial);
+                for (const k of [...sched.off]) {
+                    if (k === serial || k.startsWith(`${serial}/`)) {
+                        sched.off.delete(k);
+                    }
+                }
+                await this.setStateAsync(`${serial}.info.schedules`, '[]', true);
+                await this.delObjectAsync(`${serial}.schedules`, { recursive: true }).catch(() => undefined);
+                const c = this.ctx.find(x => x.serial === serial && x.panel.connected);
+                this.log.info(`Zeitpläne ${serial}: gespeicherte Zeitpläne vergessen (Admin)`);
+                return {
+                    result: c
+                        ? 'Vergessen – das Panel ist aber verbunden und meldet seine Zeitpläne beim nächsten Verbinden wieder. Zum endgültigen Entfernen „Aus dem Panel löschen“.'
+                        : `Vergessen – der Adapter schaltet für ${name(serial)} nichts mehr. Meldet sich das Panel wieder, übernimmt er dessen Zeitpläne neu.`,
+                };
+            }
+            default:
+                return { error: 'unbekannte Aktion' };
+        }
+    }
+
+    /** @returns {Promise<Record<string, string>>} Gerätenamen je Seriennummer */
+    async deviceNames() {
         /** @type {Record<string, string>} */
         const names = {};
         for (const d of await this.getDevicesAsync().catch(() => [])) {
@@ -482,6 +719,15 @@ class Esp324848s040 extends utils.Adapter {
             names[d._id.slice(this.namespace.length + 1)] =
                 typeof n === 'object' && n ? n.de || n.en || '' : String(n || '');
         }
+        return names;
+    }
+
+    /** @returns {Promise<string>} Tabelle aller Zeitpläne für den Admin */
+    async schedHtmlText() {
+        if (!this.sched) {
+            return 'Zeitpläne nicht verfügbar – siehe Log.';
+        }
+        const names = await this.deviceNames();
         const sched = this.sched;
         return schedHtml(sched, serial => {
             const c = this.ctx.find(x => x.serial === serial);
@@ -1107,6 +1353,14 @@ class Esp324848s040 extends utils.Adapter {
             }
             return;
         }
+        const sm =
+            !state.ack && id.startsWith(`${this.namespace}.`)
+                ? /^([^.]+)\.schedules\.(?:([^.]+)\.)?enabled$/.exec(id.slice(this.namespace.length + 1))
+                : null;
+        if (sm) {
+            this.schedEnable(sm[1], sm[2], state).catch(e => this.log.warn(`${id}: ${e.message}`));
+            return;
+        }
         if (id.startsWith(`${this.namespace}.`) && !state.ack) {
             const rel = id.slice(this.namespace.length + 1);
             this.command(rel, state).catch(e => {
@@ -1397,6 +1651,10 @@ class Esp324848s040 extends utils.Adapter {
             }
             if (obj.command === 'schedHtml') {
                 reply(await this.schedHtmlText());
+                return;
+            }
+            if (obj.command === 'schedList' || obj.command === 'schedAction') {
+                reply(await this.schedAdmin(obj.command, /** @type {any} */ (obj.message) || {}));
                 return;
             }
             if (obj.command === 'discover') {

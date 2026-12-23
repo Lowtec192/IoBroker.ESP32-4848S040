@@ -95,5 +95,16 @@
     "Minimum change": "Mindeständerung",
     "smaller changes are not recorded; 0 = all": "kleinere Änderungen werden nicht aufgezeichnet; 0 = alle",
     "Schedules": "Zeitpläne",
-    "Schedules of the panel tiles. They are created on the panel (long press on a tile) or in the designer of the panel web interface and are executed here by the adapter, also while the panel is off. Sunrise/sunset times use the location from the ioBroker system settings.": "Zeitpläne der Panel-Kacheln. Sie entstehen am Panel (lange auf eine Kachel drücken) oder im Designer der Panel-Weboberfläche und werden hier vom Adapter ausgeführt, auch wenn das Panel aus ist. Sonnenauf- und -untergang nach dem Standort in den ioBroker-Systemeinstellungen."
+    "Schedules of the panel tiles. They are created on the panel (long press on a tile) or in the designer of the panel web interface and are executed here by the adapter, also while the panel is off. Sunrise/sunset times use the location from the ioBroker system settings.": "Zeitpläne der Panel-Kacheln. Sie entstehen am Panel (lange auf eine Kachel drücken) oder im Designer der Panel-Weboberfläche und werden hier vom Adapter ausgeführt, auch wenn das Panel aus ist. Sonnenauf- und -untergang nach dem Standort in den ioBroker-Systemeinstellungen.",
+    "Emergency level": "Notfallebene",
+    "If a panel breaks, the adapter keeps running its schedules. Here they can be locked in the adapter – this works without the panel and also via the datapoints <serial>.schedules.enabled (all) and <serial>.schedules.<id>.enabled (single schedule), e.g. from scripts or a visualisation.": "Geht ein Panel kaputt, führt der Adapter seine Zeitpläne weiter aus. Hier lassen sie sich im Adapter sperren – das wirkt ohne Panel und geht auch über die Datenpunkte <seriennummer>.schedules.enabled (alle) und <seriennummer>.schedules.<id>.enabled (einzelner Zeitplan), z. B. aus Skripten oder einer Visualisierung.",
+    "Schedule": "Zeitplan",
+    "Lock in adapter": "Im Adapter sperren",
+    "Unlock in adapter": "Im Adapter freigeben",
+    "Delete from panel": "Aus dem Panel löschen",
+    "Forget stored schedules": "Gespeicherte Zeitpläne vergessen",
+    "Delete schedule": "Zeitplan löschen",
+    "The schedule is removed from the layout of the panel (the panel must be connected).": "Der Zeitplan wird aus dem Layout des Panels entfernt (das Panel muss verbunden sein).",
+    "Forget": "Vergessen",
+    "The adapter forgets all stored schedules of this panel and no longer switches anything for it – e.g. when the panel is broken or replaced. If the panel connects again, its schedules are taken over again.": "Der Adapter vergisst alle gespeicherten Zeitpläne dieses Panels und schaltet dafür nichts mehr – z. B. wenn das Panel kaputt ist oder ersetzt wurde. Meldet sich das Panel wieder, übernimmt er dessen Zeitpläne neu."
 }

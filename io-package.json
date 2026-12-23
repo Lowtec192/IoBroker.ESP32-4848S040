@@ -1,8 +1,21 @@
 {
     "common": {
         "name": "esp32-4848s040",
-        "version": "0.7.1",
+        "version": "0.8.0",
         "news": {
+            "0.8.0": {
+                "en": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel",
+                "de": "Notfallebene für Zeitpläne: im Adapter sperren und freigeben (alle eines Panels oder einzeln), auch wenn das Panel kaputt ist – im Reiter „Zeitpläne“ oder über die neuen Datenpunkte schedules.enabled und schedules.<id>.enabled. Zeitplan aus dem Panel löschen, gespeicherte Zeitpläne eines Panels vergessen",
+                "ru": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel",
+                "pt": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel",
+                "nl": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel",
+                "fr": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel",
+                "it": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel",
+                "es": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel",
+                "pl": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel",
+                "uk": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel",
+                "zh-cn": "Emergency level for schedules: lock and unlock them in the adapter (all of a panel or single ones), also while the panel is broken – in the tab \"Schedules\" or via the new datapoints schedules.enabled and schedules.<id>.enabled. Delete a schedule from the panel, forget the stored schedules of a panel"
+            },
             "0.7.1": {
                 "en": "New tab \"Schedules\" in the adapter settings: all schedules of the panels with rules, state and next switching time",
                 "de": "Neuer Reiter „Zeitpläne“ in den Adapter-Einstellungen: alle Zeitpläne der Panels mit Regeln, Zustand und nächster Schaltung",

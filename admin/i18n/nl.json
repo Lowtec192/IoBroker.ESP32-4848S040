@@ -95,5 +95,16 @@
     "Minimum change": "Minimum change",
     "smaller changes are not recorded; 0 = all": "smaller changes are not recorded; 0 = all",
     "Schedules": "Schedules",
-    "Schedules of the panel tiles. They are created on the panel (long press on a tile) or in the designer of the panel web interface and are executed here by the adapter, also while the panel is off. Sunrise/sunset times use the location from the ioBroker system settings.": "Schedules of the panel tiles. They are created on the panel (long press on a tile) or in the designer of the panel web interface and are executed here by the adapter, also while the panel is off. Sunrise/sunset times use the location from the ioBroker system settings."
+    "Schedules of the panel tiles. They are created on the panel (long press on a tile) or in the designer of the panel web interface and are executed here by the adapter, also while the panel is off. Sunrise/sunset times use the location from the ioBroker system settings.": "Schedules of the panel tiles. They are created on the panel (long press on a tile) or in the designer of the panel web interface and are executed here by the adapter, also while the panel is off. Sunrise/sunset times use the location from the ioBroker system settings.",
+    "Emergency level": "Emergency level",
+    "If a panel breaks, the adapter keeps running its schedules. Here they can be locked in the adapter – this works without the panel and also via the datapoints <serial>.schedules.enabled (all) and <serial>.schedules.<id>.enabled (single schedule), e.g. from scripts or a visualisation.": "If a panel breaks, the adapter keeps running its schedules. Here they can be locked in the adapter – this works without the panel and also via the datapoints <serial>.schedules.enabled (all) and <serial>.schedules.<id>.enabled (single schedule), e.g. from scripts or a visualisation.",
+    "Schedule": "Schedule",
+    "Lock in adapter": "Lock in adapter",
+    "Unlock in adapter": "Unlock in adapter",
+    "Delete from panel": "Delete from panel",
+    "Forget stored schedules": "Forget stored schedules",
+    "Delete schedule": "Delete schedule",
+    "The schedule is removed from the layout of the panel (the panel must be connected).": "The schedule is removed from the layout of the panel (the panel must be connected).",
+    "Forget": "Forget",
+    "The adapter forgets all stored schedules of this panel and no longer switches anything for it – e.g. when the panel is broken or replaced. If the panel connects again, its schedules are taken over again.": "The adapter forgets all stored schedules of this panel and no longer switches anything for it – e.g. when the panel is broken or replaced. If the panel connects again, its schedules are taken over again."
 }

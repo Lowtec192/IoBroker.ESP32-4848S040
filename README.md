@@ -111,6 +111,8 @@ Je Gerät unter `esp32-4848s040.<instanz>.<seriennummer>` (letzte 3 Byte der MAC
 | `control.wake` | button | Bildschirm aufwecken |
 | `control.palm` | boolean | 1 s lang `true`, wenn jemand mit der flachen Hand auf das Panel drückt |
 | `info.schedules` | string (JSON) | Zeitpläne der Kacheln, wie sie der Adapter ausführt (siehe *Zeitpläne*) |
+| `schedules.enabled` | boolean (rw) | Notfallebene: `false` sperrt alle Zeitpläne dieses Panels im Adapter |
+| `schedules.<id>.enabled`, `schedules.<id>.next` | boolean (rw) / number | einzelner Zeitplan im Adapter gesperrt bzw. nächste Schaltung (ms) |
 | `info.lastPalm` | number | Zeitpunkt der letzten Patsch-Geste |
 | `control.toast` | string (rw) | Text kurz auf dem Panel einblenden |
 | `control.backup` | button | Panel jetzt im Adapter sichern |
@@ -212,7 +214,9 @@ Es gehen JPEG und PNG bis 15 MB (PNG auch mit durchsichtigem Hintergrund), aber 
 
 Ab Panel-Firmware 0.26.0. Schalter, Taster, Szenen, Schieberegler, Rollläden, Thermostate und Farbkreise bekommen einen Zeitplan – im Designer bei der Kachel oder am Panel durch langes Drücken auf die Kachel. Je Kachel bis zu 8 Regeln: Wochentage, Uhrzeit oder Sonnenauf-/-untergang mit Versatz, dazu was passieren soll (an, aus, auslösen, auf, ab, ein Wert oder eine Farbe). Die Kachel „Zeitschaltuhr“ zeigt die nächsten Schaltungen; antippen öffnet die Übersicht zum Ein- und Ausschalten und Bearbeiten.
 
-**Geschaltet wird im Adapter.** Er holt sich die Pläne aus dem Layout des Panels, sobald es sich verbindet oder das Layout ändert, und speichert sie in `info.schedules`. So schaltet er auch, wenn das Panel aus oder nicht erreichbar ist, und auch nach einem Neustart des Adapters. Doppelt geschaltet wird nie, weil das Panel selbst keine Zeitpläne ausführt. Die nächsten Schaltzeiten schickt der Adapter ans Panel. Sonnenzeiten berechnet er nach dem Standort in den ioBroker-Systemeinstellungen (Breite/Länge); fehlt der Standort, schalten nur die Regeln mit Uhrzeit. Jede Schaltung steht im Log, abgelehnte Befehle als Warnung. Eine Übersicht aller Zeitpläne mit der nächsten Schaltung zeigt der Reiter **Zeitpläne** in den Adapter-Einstellungen. Schaltzeiten, die in eine Pause des Adapters fallen, werden nicht nachgeholt.
+**Geschaltet wird im Adapter.** Er holt sich die Pläne aus dem Layout des Panels, sobald es sich verbindet oder das Layout ändert, und speichert sie in `info.schedules`. So schaltet er auch, wenn das Panel aus oder nicht erreichbar ist, und auch nach einem Neustart des Adapters. Doppelt geschaltet wird nie, weil das Panel selbst keine Zeitpläne ausführt. Die nächsten Schaltzeiten schickt der Adapter ans Panel. Sonnenzeiten berechnet er nach dem Standort in den ioBroker-Systemeinstellungen (Breite/Länge); fehlt der Standort, schalten nur die Regeln mit Uhrzeit. Jede Schaltung steht im Log, abgelehnte Befehle als Warnung. Eine Übersicht aller Zeitpläne mit der nächsten Schaltung zeigt der Reiter **Zeitpläne** in den Adapter-Einstellungen.
+
+**Notfallebene:** Geht ein Panel kaputt, schaltet der Adapter dessen Zeitpläne weiter. Gesperrt werden sie deshalb im Adapter, unabhängig vom Panel: im Reiter **Zeitpläne** („Im Adapter sperren“/„freigeben“) oder über `<seriennummer>.schedules.enabled` (alle Zeitpläne des Panels) und `<seriennummer>.schedules.<id>.enabled` (einzeln), z. B. aus einem Skript oder der Visualisierung. Die Sperre bleibt über Neustarts erhalten und wird am Panel angezeigt („im Adapter gesperrt“). „Aus dem Panel löschen“ entfernt einen Zeitplan aus dem Layout (Panel muss verbunden sein); „Gespeicherte Zeitpläne vergessen“ räumt die Zeitpläne eines kaputten oder ersetzten Panels im Adapter ab. Schaltzeiten, die in eine Pause des Adapters fallen, werden nicht nachgeholt.
 
 ### Protokoll
 
@@ -278,6 +282,11 @@ Der Adapter hält je Gerät eine WebSocket-Verbindung auf Port 81 offen und verb
 REST (Port 80) nutzt der Adapter beim Panel nur für Systemwerte, Helligkeit, Relais, Neustart und Update. Beim Statusdisplay kommt der ganze Zustand aus `GET /api/status`, und Befehle gehen über `/api/cmd`, `/api/text`, `/api/beep`, `/api/timer`, `/api/waste`, `/api/online` und `/api/reboot`. Anfragen an ein Gerät laufen nacheinander, nie gleichzeitig.
 
 ## Changelog
+
+### 0.8.0 (2026-12-23)
+
+- Notfallebene für Zeitpläne: im Adapter sperren und freigeben (alle eines Panels oder einzeln), auch wenn das Panel kaputt ist – im Reiter **Zeitpläne** oder über die neuen Datenpunkte `schedules.enabled` und `schedules.<id>.enabled`; dazu `schedules.<id>.next`
+- Reiter **Zeitpläne**: Zeitplan aus dem Panel löschen, gespeicherte Zeitpläne eines Panels vergessen
 
 ### 0.7.1 (2026-12-23)
 
